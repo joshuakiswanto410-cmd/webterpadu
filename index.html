@@ -3,13 +3,13 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="SmakrehHub — Portal terpadu absensi digital siswa, monitoring orang tua, manajemen nilai wali kelas, dan ujian online sekolah.">
+    <meta name="description" content="SmakreHub — Portal terpadu absensi digital siswa, monitoring orang tua, manajemen nilai wali kelas, dan ujian online sekolah.">
     <meta name="theme-color" content="#4f46e5">
-    <meta property="og:title" content="SmakrehHub — Absensi & Portal Digital Sekolah">
+    <meta property="og:title" content="SmakreHub — Absensi & Portal Digital Sekolah">
     <meta property="og:description" content="Portal terpadu absensi digital siswa, monitoring orang tua, ujian online, dan informasi sekolah.">
     <meta property="og:type" content="website">
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%234f46e5'/%3E%3Cpath d='M32 16L10 27l22 11 18-9v13h4V27L32 16zm-14 19.5V43c0 3.3 6.3 6 14 6s14-2.7 14-6v-7.5l-14 7-14-7z' fill='white'/%3E%3C/svg%3E">
-    <title>SmakrehHub — Absensi & Portal Digital Sekolah</title>
+    <title>SmakreHub — Absensi & Portal Digital Sekolah</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -80,7 +80,7 @@
                         <i class="fa-solid fa-graduation-cap text-sm"></i>
                     </div>
                     <div class="leading-tight">
-                        <div class="font-bold text-slate-800 text-sm">SmakrehHub</div>
+                        <div class="font-bold text-slate-800 text-sm">SmakreHub</div>
                         <div class="text-[11px] text-slate-500">Absensi & Portal Digital</div>
                     </div>
                 </div>
@@ -116,7 +116,7 @@
 
             <!-- Footer Sidebar -->
             <div class="p-3 border-t border-slate-100 text-[11px] text-slate-400 text-center space-y-0.5">
-                <div class="font-medium text-slate-500">SmakrehHub &copy; 2026</div>
+                <div class="font-medium text-slate-500">SmakreHub &copy; 2026</div>
                 <div class="text-[10px]">Production Build • Cloudflare Ready</div>
             </div>
         </aside>
@@ -147,7 +147,7 @@
                         <div class="absolute -left-10 -bottom-12 w-40 h-40 rounded-full bg-blue-300/20 blur-2xl pointer-events-none"></div>
                         <div class="relative">
                             <p id="home-user-greeting" class="text-xs font-semibold text-indigo-100 mb-1.5 tracking-wide">Hai, Pengunjung 👋</p>
-                            <h2 class="text-2xl sm:text-3xl font-bold tracking-tight">Selamat Datang di SmakrehHub</h2>
+                            <h2 class="text-2xl sm:text-3xl font-bold tracking-tight">Selamat Datang di SmakreHub</h2>
                             <p class="text-xs sm:text-sm text-indigo-100 mt-2 max-w-2xl leading-relaxed">Portal terpadu absensi digital siswa, monitoring orang tua, manajemen nilai wali kelas, dan informasi sekolah.</p>
                         </div>
                     </div>
@@ -867,77 +867,113 @@
                             </div>
                         </div>
                     </div>
-
-                    <!-- Daftar Soal Ujian Siswa -->
                     <form id="exam-work-form" onsubmit="submitExamWork(event)" class="space-y-4">
-                        <div id="work-questions-container" class="space-y-3.5"></div>
-                        <div class="bg-white rounded-2xl border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-3">
-                            <p class="text-[11px] text-slate-500"><i class="fa-solid fa-circle-info text-indigo-500 mr-1"></i>Pastikan semua jawaban sudah terisi sebelum menekan tombol kumpulkan.</p>
-                            <button type="submit" class="px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold transition shadow-xs">
-                                <i class="fa-solid fa-paper-plane mr-1.5"></i>Submit / Kumpulkan Jawaban
-                            </button>
-                        </div>
+                        <div id="work-questions-container" class="space-y-4"></div>
+                        <button type="submit" class="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold shadow-sm transition">
+                            <i class="fa-solid fa-paper-plane mr-1.5"></i>Kumpulkan Jawaban Ujian
+                        </button>
                     </form>
                 </section>
-
             </main>
         </div>
     </div>
 
     <script>
-        const DEFAULT_SHEETBEST_URL = 'https://api.sheetbest.com/sheets/b2c512c5-b9d3-40d3-83dc-08cff7e9c9a2';
-        let sheetBestUrl = localStorage.getItem('smartschool_sheetbest_url') || DEFAULT_SHEETBEST_URL;
-        let currentUser = JSON.parse(sessionStorage.getItem('smartschool_user') || 'null');
+        const sheetBestUrl = localStorage.getItem('smakrehub_sheetbest_url') || 'https://api.sheetbest.com/sheets/b2c512c5-b9d3-40d3-83dc-08cff7e9c9a2';
+        let db = JSON.parse(localStorage.getItem('smakrehub_db') || 'null') || {
+            users: [], teachers: [], students: [], parents: [], news: [], exams: [], attendance: [], notes: [], grades: [], reports: [], examResults: []
+        };
+        let currentUser = JSON.parse(sessionStorage.getItem('smakrehub_user') || 'null');
         let uploadedNewsImage = '';
         let currentPdfBlobUrl = null;
         let html5QrScanner = null;
         let lastScanCode = '';
         let lastScanTime = 0;
 
-        // Utilitas keamanan untuk mencegah XSS saat merender teks dari DB
-        function escapeHtml(str) {
-            return String(str ?? '')
-                .replace(/&/g, '&amp;')
-                .replace(/</g, '&lt;')
-                .replace(/>/g, '&gt;')
-                .replace(/"/g, '&quot;')
-                .replace(/'/g, '&#39;');
+        function saveLocal() {
+            try { localStorage.setItem('smakrehub_db', JSON.stringify(db)); } catch (e) {}
         }
 
-        // Tangkap error tak terduga agar aplikasi tetap stabil di production
-        window.addEventListener('error', (event) => {
-            console.error('[SmartSchool Error]:', event.message);
-        });
-        window.addEventListener('unhandledrejection', (event) => {
-            console.error('[SmartSchool Promise Error]:', event.reason);
-        });
-        window.addEventListener('offline', () => {
-            showToast('Koneksi internet terputus. Beralih ke mode data lokal.', false);
-            updateDbBadge(false);
-        });
-        window.addEventListener('online', () => {
-            showToast('Koneksi internet kembali aktif. Menyinkronkan data...');
-            syncAllFromSheetBest();
-        });
+        function getHomeroomStudents() {
+            const hr = String(currentUser?.homeroom || '').trim().toLowerCase();
+            if (!hr) return [];
+            return (db.students || []).filter(s => String(s.className || '').trim().toLowerCase() === hr);
+        }
 
-        let db = JSON.parse(localStorage.getItem('smartschool_db') || 'null') || {
-            users: [],
-            teachers: [],
-            students: [],
-            parents: [],
-            news: [],
-            exams: [],
-            attendance: [],
-            grades: [],
-            notes: [],
-            reports: []
-        };
+        async function handleSaveExam(e) {
+            e.preventDefault();
+            if (examBuilderQuestions.length === 0) {
+                showToast('Tambahkan minimal 1 soal terlebih dahulu.', false);
+                return;
+            }
+            const editId = document.getElementById('edit-exam-id').value;
+            const examData = {
+                id: editId || ('e' + Date.now()),
+                title: document.getElementById('exam-title').value.trim(),
+                subject: document.getElementById('exam-subject').value,
+                classes: document.getElementById('exam-classes').value.trim(),
+                duration: Number(document.getElementById('exam-duration').value) || 60,
+                teacherId: currentUser?.id || '',
+                teacherName: currentUser?.name || 'Guru',
+                status: 'aktif',
+                questions: JSON.parse(JSON.stringify(examBuilderQuestions))
+            };
+            if (!Array.isArray(db.exams)) db.exams = [];
+            if (editId) {
+                const idx = db.exams.findIndex(x => x.id === editId);
+                if (idx !== -1) db.exams[idx] = { ...db.exams[idx], ...examData };
+            } else {
+                db.exams.unshift(examData);
+            }
+            saveLocal();
+            resetExamForm();
+            renderTeacherExamList();
 
-        function saveLocal() {
-            try {
-                localStorage.setItem('smartschool_db', JSON.stringify(db));
-            } catch (err) {
-                console.warn('Gagal menyimpan ke localStorage:', err);
+            // Simpan/update ke sheet Exams di SheetBest DB agar terbaca di semua device
+            const dbPayload = {
+                id: examData.id,
+                title: examData.title,
+                subject: examData.subject,
+                classes: examData.classes,
+                duration: examData.duration,
+                teacherId: examData.teacherId,
+                teacherName: examData.teacherName,
+                status: examData.status,
+                questions: JSON.stringify(examData.questions)
+            };
+
+            if (editId) {
+                const ok = await updateRowInSheetBest('Exams', ['id', 'ID'], editId, dbPayload);
+                showToast(
+                    ok
+                        ? 'Paket ujian diperbarui di aplikasi & DB!'
+                        : 'Paket ujian diperbarui lokal (gagal update ke sheet Exams DB).',
+                    ok
+                );
+            } else {
+                try {
+                    let res = await fetch(`${sheetBestUrl}/tabs/Exams`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(dbPayload)
+                    });
+                    if (!res.ok) {
+                        res = await fetch(`${sheetBestUrl}/tabs/exams`, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify(dbPayload)
+                        });
+                    }
+                    showToast(
+                        res.ok
+                            ? 'Paket ujian dipublikasikan ke semua device (DB)!'
+                            : `Tersimpan lokal, gagal kirim ke DB (HTTP ${res.status}).`,
+                        res.ok
+                    );
+                } catch (err) {
+                    console.error('SheetBest Exams POST error:', err);
+                    showToast('Tersimpan lokal (gagal terhubung ke DB).', false);
+                }
             }
         }
 
@@ -1141,7 +1177,7 @@
                     homeroom: t.homeroom || '',
                     subject: t.subject || ''
                 };
-                sessionStorage.setItem('smartschool_user', JSON.stringify(currentUser));
+                sessionStorage.setItem('smakrehub_user', JSON.stringify(currentUser));
                 updateHeaderUser();
                 openSection('teacher-dashboard');
                 showToast(`Selamat datang, ${currentUser.name}!`);
@@ -1232,7 +1268,7 @@
                 'exam': 'Ujian / Exam'
             };
             const pt = document.getElementById('page-title');
-            if (pt) pt.textContent = titles[sectionId] || 'SmartSchool';
+            if (pt) pt.textContent = titles[sectionId] || 'SmakreHub';
 
             document.querySelectorAll('.nav-btn').forEach(btn => {
                 btn.classList.remove('bg-indigo-50', 'text-indigo-700', 'font-semibold');
@@ -1267,7 +1303,7 @@
 
         function logout() {
             currentUser = null;
-            sessionStorage.removeItem('smartschool_user');
+            sessionStorage.removeItem('smakrehub_user');
             updateHeaderUser();
             openSection('home');
             showToast('Berhasil keluar dari akun.');
@@ -1369,7 +1405,7 @@
                 role: 'admin',
                 name: matchedUser.name || matchedUser.nama || matchedUser.username || 'Administrator'
             };
-            sessionStorage.setItem('smartschool_user', JSON.stringify(currentUser));
+            sessionStorage.setItem('smakrehub_user', JSON.stringify(currentUser));
             updateHeaderUser();
             openSection('admin-dashboard');
             showToast(`Selamat datang, ${currentUser.name}!`);
@@ -1387,7 +1423,7 @@
             );
             if (matchedPiket) {
                 currentUser = { role: 'piket', name: matchedPiket.name || matchedPiket.nama || 'Petugas Piket' };
-                sessionStorage.setItem('smartschool_user', JSON.stringify(currentUser));
+                sessionStorage.setItem('smakrehub_user', JSON.stringify(currentUser));
                 updateHeaderUser();
                 openSection('attendance');
                 showToast(`Selamat datang, ${currentUser.name}!`);
@@ -1445,7 +1481,7 @@
             }
 
             currentUser = { role: 'parent', name: pr.name, studentId: pr.studentId };
-            sessionStorage.setItem('smartschool_user', JSON.stringify(currentUser));
+            sessionStorage.setItem('smakrehub_user', JSON.stringify(currentUser));
             updateHeaderUser();
             openSection('parent-dashboard');
             showToast(`Selamat datang, ${pr.name}!`);
@@ -1674,11 +1710,18 @@
             }
         }
 
-        function getHomeroomStudents() {
-            const hrClass = String(currentUser?.homeroom || '').trim().toLowerCase();
-            if (!hrClass) return [];
-            return (db.students || []).filter(s =>
-                String(s.className || '').trim().toLowerCase() === hrClass
+        async function finishExam(examId) {
+            const ex = (db.exams || []).find(x => x.id === examId);
+            if (!ex) return;
+            ex.status = 'selesai';
+            saveLocal();
+            renderTeacherExamList();
+            const ok = await updateRowInSheetBest('Exams', ['id', 'ID'], examId, { status: 'selesai' });
+            showToast(
+                ok
+                    ? `Ujian "${ex.title}" ditandai SELESAI di aplikasi & DB.`
+                    : `Ujian "${ex.title}" ditandai SELESAI di lokal (gagal update DB).`,
+                ok
             );
         }
 
@@ -2073,7 +2116,7 @@
                 name: st.name || 'Siswa',
                 className: st.className || ''
             };
-            sessionStorage.setItem('smartschool_user', JSON.stringify(currentUser));
+            sessionStorage.setItem('smakrehub_user', JSON.stringify(currentUser));
             updateHeaderUser();
             openSection('exam');
             showToast(`Selamat datang di ruang ujian, ${currentUser.name}!`);
@@ -3076,16 +3119,37 @@
                     syncedCount++;
                 }
                 if (exams) {
-                    db.exams = exams.map((r, i) => ({
-                        id: r.id || 'e' + i,
-                        title: r.title || r.judul || '',
-                        subject: r.subject || r.mapel || '',
-                        classes: r.classes || r.kelas || '',
-                        duration: Number(r.duration || r.durasi || 60),
-                        questions: Array.isArray(r.questions)
-                            ? r.questions
-                            : String(r.questions || r.soal || '').split('\n').filter(Boolean)
-                    }));
+                    db.exams = exams.map((r, i) => {
+                        let parsedQuestions = [];
+                        if (Array.isArray(r.questions)) {
+                            parsedQuestions = r.questions;
+                        } else if (typeof r.questions === 'string' && r.questions.trim()) {
+                            const rawQ = r.questions.trim();
+                            if (rawQ.startsWith('[') || rawQ.startsWith('{')) {
+                                try {
+                                    const p = JSON.parse(rawQ);
+                                    parsedQuestions = Array.isArray(p) ? p : [p];
+                                } catch {
+                                    parsedQuestions = rawQ.split('\n').filter(Boolean);
+                                }
+                            } else {
+                                parsedQuestions = rawQ.split('\n').filter(Boolean);
+                            }
+                        } else if (r.soal) {
+                            parsedQuestions = String(r.soal).split('\n').filter(Boolean);
+                        }
+                        return {
+                            id: String(r.id || r.ID || ('e' + i)),
+                            title: r.title || r.judul || '',
+                            subject: r.subject || r.mapel || '',
+                            classes: r.classes || r.kelas || '',
+                            duration: Number(r.duration || r.durasi || 60),
+                            teacherId: r.teacherId || '',
+                            teacherName: r.teacherName || 'Guru',
+                            status: String(r.status || 'aktif').toLowerCase(),
+                            questions: parsedQuestions
+                        };
+                    });
                     syncedCount++;
                 }
                 if (attendance) {
