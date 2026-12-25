@@ -813,9 +813,40 @@
                             </div>
                         </div>
                     </div>
+
+                    <!-- Daftar Siswa untuk Absen Manual Hari Ini -->
+                    <div class="space-y-3">
+                        <div class="flex items-center justify-between px-1">
+                            <h3 class="text-sm font-bold text-slate-800"><i class="fa-solid fa-list-check text-indigo-500 mr-1.5"></i>Daftar Absen Siswa Hari Ini</h3>
+                        </div>
+                        <div id="attendance-list" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+                    </div>
+
+                    <!-- Riwayat / Log Absen Siswa -->
+                    <div class="bg-white rounded-2xl border border-slate-200 p-4 space-y-3">
+                        <div class="flex items-center justify-between gap-2">
+                            <h3 class="text-sm font-bold text-slate-800"><i class="fa-solid fa-clock-rotate-left text-emerald-600 mr-1.5"></i>Riwayat Absen Siswa</h3>
+                            <span id="attendance-log-count" class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700">0 aktivitas</span>
+                        </div>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left text-xs min-w-[600px]">
+                                <thead class="text-slate-500 border-b border-slate-100">
+                                    <tr>
+                                        <th class="py-2 pr-3">Waktu Absen</th>
+                                        <th class="py-2 pr-3">ID</th>
+                                        <th class="py-2 pr-3">Nama Siswa</th>
+                                        <th class="py-2 pr-3">Kelas</th>
+                                        <th class="py-2 pr-3">Keterangan Kehadiran</th>
+                                        <th class="py-2">Metode</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="attendance-log-table" class="divide-y divide-slate-100"></tbody>
+                            </table>
+                        </div>
+                    </div>
                 </section>
 
-                <!-- 10. SECTION LOGIN EXAM SISWA -->
+                <!-- 10a. SECTION LOGIN EXAM SISWA -->
                 <section id="section-exam-auth" class="hidden fade-in max-w-md mx-auto mt-2 sm:mt-4">
                     <div class="bg-white rounded-2xl border border-slate-200 p-5 sm:p-7 shadow-xs">
                         <div class="text-center mb-5">
@@ -823,7 +854,7 @@
                                 <i class="fa-solid fa-file-pen text-xl"></i>
                             </div>
                             <h2 class="text-lg font-bold text-slate-800">Login Ujian / Exam Siswa</h2>
-                            <p class="text-xs text-slate-500 mt-1">Masukkan ID Siswa Anda untuk melihat dan mengerjakan paket ujian.</p>
+                            <p class="text-xs text-slate-500 mt-1">Masukkan ID Siswa yang terdaftar untuk mengakses daftar ujian.</p>
                         </div>
 
                         <form onsubmit="handleExamLogin(event)" class="space-y-3.5">
@@ -1159,7 +1190,7 @@
                     db.teachers = freshTeachers.map((r, i) => {
                         const vals = Object.values(r).map(v => String(v ?? '').trim());
                         return {
-                            id: String(r.id ?? r.ID ?? r.id_guru ?? r['ID Guru'] ?? r['Id Guru'] ?? r.IdGuru ?? r.kode_guru ?? r.nip ?? r.NIP ?? vals[0] ?? ('t' + i)).trim(),
+                            id: String(r.teacherId ?? r.TeacherId ?? r.id ?? r.ID ?? r.id_guru ?? r['ID Guru'] ?? r['Id Guru'] ?? r.IdGuru ?? r.kode_guru ?? r.nip ?? r.NIP ?? vals[0] ?? ('t' + i)).trim(),
                             nip: String(r.nip ?? r.NIP ?? '').trim(),
                             name: String(r.name ?? r.Name ?? r.fullName ?? r.FullName ?? r.nama ?? r.Nama ?? r.nama_guru ?? r['Nama Guru'] ?? r.nama_lengkap ?? r['Nama Lengkap'] ?? r.teacherName ?? r.TeacherName ?? '').trim(),
                             username: String(r.username ?? r.Username ?? '').trim(),
@@ -1693,129 +1724,34 @@
                     </div>
                 `).join('') || `<p class="text-xs text-slate-400">Belum ada data siswa.</p>`;
             }
-        }
 
-        async function handleCreateNote(e) {
-            e.preventDefault();
-            const studentId = document.getElementById('note-student-id')?.value || '';
-            const type = document.getElementById('note-type')?.value || 'mapel';
-            const text = document.getElementById('note-text')?.value.trim() || '';
-            if (!studentId || !text) {
-                showToast('Pilih siswa dan isi catatan terlebih dahulu.', false);
-                return;
-            }
-            if (type === 'wali_kelas') {
-                const allowedIds = new Set(getHomeroomStudents().map(s => String(s.nisn || s.id)));
-                if (!allowedIds.has(String(studentId))) {
-                    showToast('Catatan Wali Kelas hanya dapat dikirim untuk siswa di kelas binaan Anda.', false);
-                    return;
-                }
-            }
-            if (!Array.isArray(db.notes)) db.notes = [];
-            const noteObj = {
-                id: 'nt' + Date.now(),
-                studentId: String(studentId),
-                teacherName: currentUser?.name || 'Guru',
-                type,
-                date: new Date().toISOString().slice(0, 10),
-                text
-            };
-            db.notes.unshift(noteObj);
-            saveLocal();
-            e.target.reset();
-            updateNoteStudentOptions();
-            renderTeacherNotesHistory();
-
-            // Simpan ke sheet Notes (fallback TeacherNotes) di SheetBest DB
-            // Menggunakan nama kolom asli sheet Notes: date, studentId, author, category, note
-            const dbPayload = {
-                date: noteObj.date,
-                studentId: noteObj.studentId,
-                author: noteObj.teacherName,
-                category: type === 'wali_kelas' ? 'Wali Kelas' : 'Guru Mapel',
-                note: noteObj.text
-            };
-            let savedToDb = false;
-            for (const tabName of ['Notes', 'notes', 'TeacherNotes']) {
-                try {
-                    const res = await fetch(`${sheetBestUrl}/tabs/${encodeURIComponent(tabName)}`, {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify(dbPayload)
-                    });
-                    if (res.ok) {
-                        savedToDb = true;
-                        break;
-                    }
-                } catch (err) {
-                    console.warn(`SheetBest ${tabName} POST error:`, err);
-                }
-            }
-            showToast(
-                savedToDb
-                    ? 'Catatan berhasil disimpan ke DB!'
-                    : 'Catatan tersimpan lokal (gagal kirim ke sheet Notes DB).',
-                savedToDb
-            );
-        }
-
-        function updateNoteStudentOptions() {
-            const sel = document.getElementById('note-student-id');
-            if (!sel) return;
-            const type = document.getElementById('note-type')?.value || 'mapel';
-            const students = type === 'wali_kelas' ? getHomeroomStudents() : (db.students || []);
-            sel.innerHTML = students.map(s =>
-                `<option value="${s.nisn || s.id}">${s.name} (${s.className || '-'})</option>`
-            ).join('') || `<option value="">Tidak ada data siswa</option>`;
-        }
-
-        function renderTeacherNotesHistory() {
-            const list = document.getElementById('teacher-notes-history');
-            const countEl = document.getElementById('teacher-notes-count');
-            if (!list) return;
-            const myName = String(currentUser?.name || '').trim().toLowerCase();
-            const allNotes = Array.isArray(db.notes) ? db.notes : [];
-            const myNotes = myName
-                ? allNotes.filter(n => String(n.teacherName || '').trim().toLowerCase() === myName)
-                : allNotes;
-            if (countEl) countEl.textContent = `${myNotes.length} catatan`;
-            list.innerHTML = myNotes.map(n => {
-                const st = (db.students || []).find(s =>
-                    String(s.nisn || '').trim() === String(n.studentId || '').trim() ||
-                    String(s.id || '').trim() === String(n.studentId || '').trim()
-                );
-                const studentLabel = st ? `${st.name} (${st.className || '-'})` : `ID: ${n.studentId || '-'}`;
-                const isWali = String(n.type || '').toLowerCase() === 'wali_kelas';
-                const badge = isWali
-                    ? '<span class="px-2 py-0.5 rounded-full bg-sky-50 text-sky-700 text-[10px] font-semibold">Wali Kelas</span>'
-                    : '<span class="px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 text-[10px] font-semibold">Guru Mapel</span>';
-                return `
-                    <div class="p-3 rounded-xl border border-slate-100 bg-slate-50/70 space-y-1">
-                        <div class="flex flex-wrap items-center justify-between gap-2">
-                            <div class="flex items-center gap-1.5 flex-wrap">
-                                <span class="font-semibold text-slate-800">${studentLabel}</span>
-                                ${badge}
-                            </div>
-                            <span class="text-[10px] text-slate-400">${n.date || '-'}</span>
-                        </div>
-                        <p class="text-slate-600 whitespace-pre-line">${n.text || ''}</p>
-                    </div>
-                `;
-            }).join('') || `<p class="text-xs text-slate-400 py-3 text-center">Belum ada riwayat catatan yang dikirim.</p>`;
-        }
-
-        function switchTeacherTab(tab) {
-            document.querySelectorAll('.ttab-content').forEach(el => el.classList.add('hidden'));
-            document.getElementById('ttab-' + tab)?.classList.remove('hidden');
-
-            document.querySelectorAll('.ttab-btn').forEach(btn => {
-                btn.classList.remove('bg-sky-600', 'bg-indigo-600', 'text-white');
-                btn.classList.add('bg-slate-100', 'text-slate-600');
-            });
-            const activeBtn = document.getElementById('ttab-btn-' + tab);
-            if (activeBtn) {
-                activeBtn.classList.remove('bg-slate-100', 'text-slate-600');
-                activeBtn.classList.add(tab === 'homeroom' ? 'bg-sky-600' : 'bg-indigo-600', 'text-white');
+            const parentsTable = document.getElementById('admin-parents-table');
+            if (parentsTable) {
+                parentsTable.innerHTML = (db.parents || []).map(p => {
+                    const pid = String(p.id || '').trim();
+                    const sid = String(p.studentId || '').trim();
+                    const st = (db.students || []).find(s =>
+                        String(s.id || '').trim() === sid ||
+                        String(s.nisn || '').trim() === sid
+                    );
+                    const studentLabel = st ? `${st.name} (${sid})` : (sid ? `ID: ${sid}` : '-');
+                    const status = String(p.status || (p.active === false ? 'skorsing' : 'aktif')).toLowerCase();
+                    return `
+                        <tr>
+                            <td class="py-2 pr-3 font-semibold text-slate-800">${p.name || '-'}</td>
+                            <td class="py-2 pr-3 text-slate-600">${p.phone || '-'}</td>
+                            <td class="py-2 pr-3 text-slate-600">${studentLabel}</td>
+                            <td class="py-2 pr-3">${getAccessBadge(status)}</td>
+                            <td class="py-2 text-right">
+                                <select onchange="setParentStatus('${pid}', this.value)" class="px-2 py-1 rounded-lg border border-slate-200 bg-white text-[10px] font-semibold">
+                                    <option value="aktif" ${status === 'aktif' ? 'selected' : ''}>Aktif</option>
+                                    <option value="administrasi" ${status === 'administrasi' ? 'selected' : ''}>Administrasi</option>
+                                    <option value="skorsing" ${status === 'skorsing' ? 'selected' : ''}>Skorsing</option>
+                                </select>
+                            </td>
+                        </tr>
+                    `;
+                }).join('') || `<tr><td colspan="5" class="py-3 text-center text-slate-400">Belum ada data orang tua.</td></tr>`;
             }
         }
 
@@ -1898,6 +1834,211 @@
             }
             renderTeacherExamList();
             renderTeacherNotesHistory();
+        }
+
+        function switchTeacherTab(tab) {
+            document.querySelectorAll('.ttab-content').forEach(el => el.classList.add('hidden'));
+            const target = document.getElementById('ttab-' + tab);
+            if (target) target.classList.remove('hidden');
+
+            document.querySelectorAll('.ttab-btn').forEach(btn => {
+                btn.className = 'ttab-btn px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200 transition';
+            });
+            const active = document.getElementById('ttab-btn-' + tab);
+            if (active) {
+                const isHomeroom = tab === 'homeroom';
+                active.className = `ttab-btn px-3.5 py-2 rounded-xl text-xs font-semibold ${isHomeroom ? 'bg-sky-600' : 'bg-indigo-600'} text-white transition`;
+            }
+            // Keep hidden buttons hidden for non-homeroom teachers
+            const isWaliKelas = currentUser && (
+                String(currentUser.jabatan || '').toLowerCase().includes('wali') ||
+                String(currentUser.homeroom || '').trim() !== ''
+            );
+            if (!isWaliKelas) {
+                document.getElementById('ttab-btn-homeroom')?.classList.add('hidden');
+                document.getElementById('ttab-btn-grade')?.classList.add('hidden');
+                document.getElementById('ttab-btn-report')?.classList.add('hidden');
+            }
+        }
+
+        function updateNoteStudentOptions() {
+            const typeSel = document.getElementById('note-type');
+            const studentSel = document.getElementById('note-student-id');
+            if (!studentSel) return;
+
+            const isWaliNote = typeSel && typeSel.value === 'wali_kelas';
+            const list = isWaliNote ? getHomeroomStudents() : (db.students || []);
+
+            studentSel.innerHTML = list.map(s => {
+                const sid = String(s.nisn || s.id || '').trim();
+                return `<option value="${sid}">${s.name || 'Siswa'} (${s.className || '-'})</option>`;
+            }).join('') || `<option value="">${isWaliNote ? 'Tidak ada siswa di kelas binaan' : 'Belum ada data siswa'}</option>`;
+        }
+
+        function renderTeacherNotesHistory() {
+            const container = document.getElementById('teacher-notes-history');
+            const countEl = document.getElementById('teacher-notes-count');
+            const notes = Array.isArray(db.notes) ? db.notes : [];
+            if (countEl) countEl.textContent = `${notes.length} catatan`;
+            if (!container) return;
+
+            container.innerHTML = notes.map(n => {
+                const sid = String(n.studentId || '').trim();
+                const st = (db.students || []).find(s =>
+                    String(s.id || '').trim() === sid ||
+                    String(s.nisn || '').trim() === sid
+                );
+                const studentLabel = st ? `${st.name} (${st.className || '-'})` : `ID: ${sid || '-'}`;
+                const isWali = n.type === 'wali_kelas' || String(n.category || '').toLowerCase().includes('wali');
+                return `
+                    <div class="p-3 rounded-xl border ${isWali ? 'bg-sky-50/60 border-sky-100' : 'bg-amber-50/50 border-amber-100'} space-y-1">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div class="flex items-center gap-1.5 flex-wrap">
+                                <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold ${isWali ? 'bg-sky-100 text-sky-700' : 'bg-amber-100 text-amber-700'}">
+                                    ${isWali ? 'Wali Kelas' : 'Guru Mapel'}
+                                </span>
+                                <span class="font-bold text-slate-800">${studentLabel}</span>
+                            </div>
+                            <span class="text-[10px] text-slate-400">${String(n.date || '').replace(/^'/, '')}</span>
+                        </div>
+                        <p class="text-slate-700 leading-relaxed">${n.text || '-'}</p>
+                        <div class="text-[10px] text-slate-400">Oleh: ${n.teacherName || 'Guru'}</div>
+                    </div>
+                `;
+            }).join('') || `<p class="text-xs text-slate-400 py-2">Belum ada riwayat catatan yang dikirim.</p>`;
+        }
+
+        async function handleCreateNote(e) {
+            e.preventDefault();
+            const type = document.getElementById('note-type')?.value || 'mapel';
+            const studentId = document.getElementById('note-student-id')?.value || '';
+            const text = document.getElementById('note-text')?.value.trim() || '';
+            if (!studentId || !text) {
+                showToast('Pilih siswa dan isi catatan terlebih dahulu.', false);
+                return;
+            }
+
+            const today = new Date().toISOString().slice(0, 10);
+            const author = currentUser?.name || 'Guru';
+            const category = type === 'wali_kelas' ? 'Wali Kelas' : 'Guru Mapel';
+
+            const noteObj = {
+                id: 'nt' + Date.now(),
+                studentId,
+                teacherName: author,
+                type,
+                category,
+                date: today,
+                text
+            };
+
+            if (!Array.isArray(db.notes)) db.notes = [];
+            db.notes.unshift(noteObj);
+            saveLocal();
+            renderTeacherNotesHistory();
+            const noteInput = document.getElementById('note-text');
+            if (noteInput) noteInput.value = '';
+
+            // Sesuaikan dengan header asli sheet Notes: date, studentId, author, category, note
+            const dbPayload = {
+                date: `'${today}`,
+                studentId,
+                author,
+                category,
+                note: text
+            };
+
+            try {
+                let res = await fetch(`${sheetBestUrl}/tabs/Notes`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(dbPayload)
+                });
+                if (!res.ok) {
+                    res = await fetch(`${sheetBestUrl}/tabs/notes`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(dbPayload)
+                    });
+                }
+                if (!res.ok) {
+                    res = await fetch(`${sheetBestUrl}/tabs/TeacherNotes`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(dbPayload)
+                    });
+                }
+                showToast(
+                    res.ok
+                        ? 'Catatan berhasil dikirim & tersimpan ke sheet Notes DB!'
+                        : `Catatan tersimpan lokal, gagal kirim ke DB (HTTP ${res.status}).`,
+                    res.ok
+                );
+            } catch (err) {
+                console.error('SheetBest Notes POST error:', err);
+                showToast('Catatan tersimpan lokal (gagal terhubung ke DB).', false);
+            }
+        }
+
+        async function markAttendance(studentId, status = 'Hadir', method = 'Manual') {
+            const sid = String(studentId || '').trim();
+            if (!sid) return;
+            const st = (db.students || []).find(s =>
+                String(s.id || '').trim() === sid ||
+                String(s.nisn || '').trim() === sid
+            );
+            const now = new Date();
+            const today = now.toISOString().slice(0, 10);
+            const jamMasuk = now.toTimeString().slice(0, 5);
+
+            const rec = {
+                date: today,
+                time: jamMasuk,
+                studentId: sid,
+                studentName: st?.name || '-',
+                className: st?.className || '-',
+                status,
+                method
+            };
+
+            if (!Array.isArray(db.attendance)) db.attendance = [];
+            db.attendance.unshift(rec);
+            saveLocal();
+            renderAttendance();
+
+            // Sesuaikan dengan header asli sheet Attendance: date, studentId, jamMasuk, jamPulang, statusMasuk, metode
+            const dbPayload = {
+                date: `'${today}`,
+                studentId: sid,
+                jamMasuk,
+                jamPulang: '',
+                statusMasuk: status,
+                metode: method
+            };
+
+            try {
+                let res = await fetch(`${sheetBestUrl}/tabs/Attendance`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(dbPayload)
+                });
+                if (!res.ok) {
+                    res = await fetch(`${sheetBestUrl}/tabs/attendance`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(dbPayload)
+                    });
+                }
+                showToast(
+                    res.ok
+                        ? `${st?.name || sid} dicatat ${status} (tersimpan ke DB)!`
+                        : `${st?.name || sid} dicatat lokal, gagal kirim ke DB (HTTP ${res.status}).`,
+                    res.ok
+                );
+            } catch (err) {
+                console.error('SheetBest Attendance POST error:', err);
+                showToast(`${st?.name || sid} dicatat lokal (gagal terhubung ke DB).`, false);
+            }
         }
         let examBuilderQuestions = [];
 
@@ -2900,29 +3041,48 @@
             const list = document.getElementById('attendance-list');
             const today = new Date().toISOString().slice(0, 10);
             if (list) {
-                list.innerHTML = db.students.map(s => {
-                    const sid = String(s.nisn || s.id);
-                    const rec = (db.attendance || []).find(a => String(a.studentId) === sid && a.date === today);
-                    const stBadge = rec
-                        ? `<span class="text-[10px] px-2 py-0.5 rounded-full font-semibold ${rec.status === 'Hadir' ? 'bg-emerald-50 text-emerald-700' : rec.status === 'Izin' ? 'bg-amber-50 text-amber-700' : 'bg-rose-50 text-rose-700'}">${rec.status}</span>`
-                        : `<span class="text-[10px] px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 font-medium">Belum absen</span>`;
-                    return `
-                        <div class="bg-white rounded-2xl border border-slate-200 p-3.5 flex items-center justify-between gap-2">
-                            <div class="min-w-0">
-                                <div class="font-semibold text-sm text-slate-800 truncate">${s.name}</div>
-                                <div class="text-[11px] text-slate-500 flex items-center gap-2 mt-0.5">
-                                    <span>ID: ${sid} • ${s.className || '-'}</span>
-                                    ${stBadge}
-                                </div>
-                            </div>
-                            <div class="flex gap-1.5 shrink-0">
-                                <button type="button" onclick="markAttendance('${sid}', 'Hadir', 'Manual')" class="px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-[11px] font-semibold">H</button>
-                                <button type="button" onclick="markAttendance('${sid}', 'Izin', 'Manual')" class="px-2.5 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-700 text-[11px] font-semibold">I</button>
-                                <button type="button" onclick="markAttendance('${sid}', 'Alfa', 'Manual')" class="px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-[11px] font-semibold">A</button>
-                            </div>
+                const groups = {};
+                (db.students || []).forEach(s => {
+                    const cls = s.className || 'Tanpa Kelas';
+                    if (!groups[cls]) groups[cls] = [];
+                    groups[cls].push(s);
+                });
+                const classNames = Object.keys(groups).sort();
+
+                list.innerHTML = classNames.map(cls => `
+                    <div class="bg-white rounded-2xl border border-slate-200 p-3 space-y-1.5">
+                        <div class="flex items-center justify-between border-b border-slate-100 pb-1.5 mb-1">
+                            <h4 class="text-xs font-bold text-slate-800">Kelas ${cls}</h4>
+                            <span class="text-[10px] font-medium px-2 py-0.5 rounded-full bg-slate-100 text-slate-500">${groups[cls].length} siswa</span>
                         </div>
-                    `;
-                }).join('') || `<p class="text-sm text-slate-400 col-span-full">Belum ada data siswa.</p>`;
+                        <div class="divide-y divide-slate-100 max-h-60 overflow-y-auto pr-0.5">
+                            ${groups[cls].map(s => {
+                                const sid = String(s.nisn || s.id);
+                                const rec = (db.attendance || []).find(a => String(a.studentId) === sid && a.date === today);
+                                const dotColor = !rec
+                                    ? 'bg-slate-300'
+                                    : rec.status === 'Hadir'
+                                        ? 'bg-emerald-500'
+                                        : rec.status === 'Izin'
+                                            ? 'bg-amber-500'
+                                            : 'bg-rose-500';
+                                return `
+                                    <div class="py-1.5 flex items-center justify-between gap-2 text-xs">
+                                        <div class="min-w-0 flex items-center gap-2">
+                                            <span class="w-1.5 h-1.5 rounded-full shrink-0 ${dotColor}" title="${rec ? rec.status : 'Belum absen'}"></span>
+                                            <span class="font-medium text-slate-700 truncate">${s.name}</span>
+                                        </div>
+                                        <div class="flex gap-1 shrink-0">
+                                            <button type="button" onclick="markAttendance('${sid}', 'Hadir', 'Manual')" class="w-6 h-6 rounded-md bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-[10px] font-bold transition" title="Hadir">H</button>
+                                            <button type="button" onclick="markAttendance('${sid}', 'Izin', 'Manual')" class="w-6 h-6 rounded-md bg-amber-50 hover:bg-amber-100 text-amber-700 text-[10px] font-bold transition" title="Izin">I</button>
+                                            <button type="button" onclick="markAttendance('${sid}', 'Alfa', 'Manual')" class="w-6 h-6 rounded-md bg-rose-50 hover:bg-rose-100 text-rose-700 text-[10px] font-bold transition" title="Alfa">A</button>
+                                        </div>
+                                    </div>
+                                `;
+                            }).join('')}
+                        </div>
+                    </div>
+                `).join('') || `<p class="text-sm text-slate-400 col-span-full">Belum ada data siswa.</p>`;
             }
             renderAttendanceLogs();
         }
@@ -2938,35 +3098,6 @@
             } else {
                 el.innerHTML = `<span class="w-2 h-2 rounded-full bg-rose-500"></span><span class="font-medium text-rose-700 truncate">Offline (Data Lokal)</span>`;
             }
-        }
-
-        function markAttendance(studentId, status, method = 'Manual') {
-            const sid = String(studentId || '').trim();
-            const now = new Date();
-            const date = now.toISOString().slice(0, 10);
-            const time = now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-            const student = db.students.find(s => String(s.nisn || s.id) === sid || String(s.id) === sid);
-            if (!student) return;
-
-            const existingIdx = db.attendance.findIndex(a => String(a.studentId) === sid && a.date === date);
-            const record = {
-                date,
-                time,
-                studentId: sid,
-                studentName: student.name,
-                className: student.className || '-',
-                status,
-                method
-            };
-
-            if (existingIdx !== -1) {
-                db.attendance[existingIdx] = record;
-            } else {
-                db.attendance.unshift(record);
-            }
-            saveLocal();
-            renderAttendance();
-            showToast(`${student.name} tercatat ${status} (${method}).`);
         }
 
         function renderAttendanceLogs() {
@@ -3093,16 +3224,19 @@
                     syncedCount++;
                 }
                 if (teachers) {
-                    db.teachers = teachers.map((r, i) => ({
-                        id: String(r.id ?? r.ID ?? r.id_guru ?? r['ID Guru'] ?? r['Id Guru'] ?? r.IdGuru ?? r.kode_guru ?? r.nip ?? r.NIP ?? ('t' + i)).trim(),
-                        nip: String(r.nip ?? r.NIP ?? '').trim(),
-                        name: String(r.name ?? r.Name ?? r.fullName ?? r.FullName ?? r.nama ?? r.Nama ?? r.nama_guru ?? r['Nama Guru'] ?? r.nama_lengkap ?? r['Nama Lengkap'] ?? r.teacherName ?? r.TeacherName ?? '').trim(),
-                        username: String(r.username ?? r.Username ?? '').trim(),
-                        pass: String(r.pass ?? r.password ?? r.Password ?? '1234').trim(),
-                        role: String(r.role ?? r.jabatan ?? r.Jabatan ?? r.position ?? '').trim(),
-                        subject: String(r.subjects ?? r.Subjects ?? r.SUBJECTS ?? r.subject ?? r.Subject ?? r.mapel ?? r.Mapel ?? r.mata_pelajaran ?? r['Mata Pelajaran'] ?? '').trim(),
-                        homeroom: String(r.className ?? r.classname ?? r.ClassName ?? r.homeroom ?? r.wali_kelas ?? r['Wali Kelas'] ?? r.WaliKelas ?? r.kelas ?? r.Kelas ?? r.nama_kelas ?? '').trim()
-                    }));
+                    db.teachers = teachers.map((r, i) => {
+                        const vals = Object.values(r).map(v => String(v ?? '').trim());
+                        return {
+                            id: String(r.teacherId ?? r.TeacherId ?? r.id ?? r.ID ?? r.id_guru ?? r['ID Guru'] ?? r['Id Guru'] ?? r.IdGuru ?? r.kode_guru ?? r.nip ?? r.NIP ?? vals[0] ?? ('t' + i)).trim(),
+                            nip: String(r.nip ?? r.NIP ?? '').trim(),
+                            name: String(r.name ?? r.Name ?? r.fullName ?? r.FullName ?? r.nama ?? r.Nama ?? r.nama_guru ?? r['Nama Guru'] ?? r.nama_lengkap ?? r['Nama Lengkap'] ?? r.teacherName ?? r.TeacherName ?? '').trim(),
+                            username: String(r.username ?? r.Username ?? '').trim(),
+                            pass: String(r.pass ?? r.password ?? r.Password ?? '1234').trim(),
+                            role: String(r.role ?? r.jabatan ?? r.Jabatan ?? r.position ?? '').trim(),
+                            subject: String(r.subjects ?? r.Subjects ?? r.SUBJECTS ?? r.subject ?? r.Subject ?? r.mapel ?? r.Mapel ?? r.mata_pelajaran ?? r['Mata Pelajaran'] ?? '').trim(),
+                            homeroom: String(r.className ?? r.classname ?? r.ClassName ?? r.homeroom ?? r.wali_kelas ?? r['Wali Kelas'] ?? r.WaliKelas ?? r.kelas ?? r.Kelas ?? r.nama_kelas ?? '').trim()
+                        };
+                    });
                     syncedCount++;
                 }
                 if (students) {
@@ -3112,11 +3246,13 @@
                         const status = rawStatus === 'administrasi' || rawStatus === 'skorsing' || rawStatus === 'aktif'
                             ? rawStatus
                             : (isActive ? 'aktif' : 'skorsing');
+                        const vals = Object.values(r).map(v => String(v ?? '').trim());
+                        const sid = String(r.id ?? r.ID ?? r.studentId ?? r.StudentId ?? r.id_siswa ?? r['ID Siswa'] ?? r.nisn ?? r.NISN ?? vals[0] ?? ('s' + i)).trim();
                         return {
-                            id: String(r.id || r.id_siswa || r.ID || r.nisn || r.NISN || ('s' + i)),
-                            name: r.name || r.nama || r.Nama || r.nama_siswa || '',
-                            nisn: String(r.nisn || r.NISN || r.id || r.ID || ''),
-                            className: r.className || r.kelas || r.Kelas || r.nama_kelas || r.class || '',
+                            id: sid,
+                            nisn: String(r.nisn ?? r.NISN ?? sid).trim(),
+                            name: String(r.name ?? r.Name ?? r.fullName ?? r.FullName ?? r.nama ?? r.Nama ?? r.nama_siswa ?? r['Nama Siswa'] ?? r.studentName ?? r.StudentName ?? vals[1] ?? '').trim(),
+                            className: String(r.className ?? r.classname ?? r.ClassName ?? r.kelas ?? r.Kelas ?? r.nama_kelas ?? '').trim(),
                             status,
                             active: status === 'aktif'
                         };
@@ -3219,9 +3355,13 @@
                 }
                 if (attendance) {
                     db.attendance = attendance.map(r => ({
-                        date: r.date || r.tanggal || '',
-                        studentId: r.studentId || r.nisn || '',
-                        status: r.status || 'Hadir'
+                        date: String(r.date || r.tanggal || '').replace(/^'/, ''),
+                        time: String(r.jamMasuk || r.time || r.waktu || ''),
+                        studentId: String(r.studentId || r.id_siswa || r.nisn || ''),
+                        studentName: String(r.studentName || r.nama || r.nama_siswa || ''),
+                        className: String(r.className || r.kelas || ''),
+                        status: r.statusMasuk || r.status || 'Hadir',
+                        method: String(r.metode || r.method || 'Manual')
                     }));
                     syncedCount++;
                 }
