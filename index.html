@@ -595,7 +595,7 @@
                         <form id="parent-login-form" onsubmit="handleParentLogin(event)" class="space-y-3.5">
                             <div>
                                 <label class="block text-xs font-semibold text-slate-600 mb-1">ID Siswa / NISN</label>
-                                <input id="parent-student-id" type="text" required placeholder="Masukkan ID Siswa / NISN" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                                <input id="parent-student-id" type="text" required placeholder="Masukkan ID Siswa" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
                             </div>
                             <button type="submit" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold transition">
                                 Masuk Portal Orang Tua
@@ -813,13 +813,13 @@
                                 <i class="fa-solid fa-file-pen text-xl"></i>
                             </div>
                             <h2 class="text-lg font-bold text-slate-800">Login Ujian / Exam Siswa</h2>
-                            <p class="text-xs text-slate-500 mt-1">Masukkan ID Siswa / NISN Anda untuk melihat dan mengerjakan paket ujian.</p>
+                            <p class="text-xs text-slate-500 mt-1">Masukkan ID Siswa Anda untuk melihat dan mengerjakan paket ujian.</p>
                         </div>
 
                         <form onsubmit="handleExamLogin(event)" class="space-y-3.5">
                             <div>
-                                <label class="block text-xs font-semibold text-slate-600 mb-1">ID Siswa / NISN</label>
-                                <input id="exam-student-id" type="text" required placeholder="Masukkan ID Siswa / NISN" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                                <label class="block text-xs font-semibold text-slate-600 mb-1">ID Siswa</label>
+                                <input id="exam-student-id" type="text" required placeholder="Masukkan ID Siswa" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
                             </div>
                             <button type="submit" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold transition">
                                 Masuk Ruang Ujian
@@ -2046,7 +2046,7 @@
             e.preventDefault();
             const sid = document.getElementById('exam-student-id')?.value.trim() || '';
             if (!sid) {
-                showToast('Masukkan ID Siswa / NISN terlebih dahulu.', false);
+                showToast('Masukkan ID Siswa terlebih dahulu.', false);
                 return;
             }
             const st = (db.students || []).find(s =>
