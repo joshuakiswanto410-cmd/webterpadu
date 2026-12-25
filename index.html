@@ -2291,7 +2291,7 @@
             finalizeExamSubmission('manual');
         }
 
-        function finalizeExamSubmission(reason = 'manual') {
+        async function finalizeExamSubmission(reason = 'manual') {
             if (!activeExam) return;
             isExamRunning = false;
             if (examTimerInterval) {
@@ -2315,8 +2315,7 @@
                 }
             });
 
-            if (!Array.isArray(db.examResults)) db.examResults = [];
-            db.examResults.unshift({
+            const resultObj = {
                 id: 'er' + Date.now(),
                 examId: activeExam.id,
                 studentId: String(currentUser?.studentId || currentUser?.id || ''),
@@ -2326,16 +2325,56 @@
                 reason,
                 cheatCount: examCheatCount,
                 answers
-            });
+            };
+
+            if (!Array.isArray(db.examResults)) db.examResults = [];
+            db.examResults.unshift(resultObj);
             saveLocal();
             activeExam = null;
+
+            // Kirim hasil kerja siswa ke sheet ExamResults di SheetBest DB
+            const dbPayload = {
+                id: resultObj.id,
+                examId: resultObj.examId,
+                studentId: resultObj.studentId,
+                studentName: resultObj.studentName,
+                className: resultObj.className,
+                submittedAt: resultObj.submittedAt,
+                reason: resultObj.reason,
+                cheatCount: resultObj.cheatCount,
+                answers: JSON.stringify(resultObj.answers)
+            };
+
+            let savedToDb = false;
+            try {
+                let res = await fetch(`${sheetBestUrl}/tabs/ExamResults`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(dbPayload)
+                });
+                if (!res.ok) {
+                    res = await fetch(`${sheetBestUrl}/tabs/examresults`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(dbPayload)
+                    });
+                }
+                savedToDb = res.ok;
+            } catch (err) {
+                console.error('SheetBest ExamResults POST error:', err);
+            }
 
             if (reason === 'timeout') {
                 showToast('Waktu ujian habis! Jawaban Anda otomatis dikumpulkan dan akses dikunci.', false);
             } else if (reason === 'anti_cheat') {
                 showToast('Ujian dikumpulkan otomatis karena pelanggaran anti-curang.', false);
             } else {
-                showToast('Jawaban berhasil dikumpulkan! Anda tidak dapat mengerjakan ulang.');
+                showToast(
+                    savedToDb
+                        ? 'Jawaban berhasil dikumpulkan & tersimpan ke DB!'
+                        : 'Jawaban tersimpan lokal (gagal kirim ke DB).',
+                    savedToDb
+                );
             }
             openSection('exam');
         }
@@ -2991,13 +3030,14 @@
                 await mainRes.json();
 
                 let syncedCount = 0;
-                const [users, teachers, students, parents, news, exams, attendance, notes, reports] = await Promise.all([
+                const [users, teachers, students, parents, news, exams, examResults, attendance, notes, reports] = await Promise.all([
                     fetchTabSafe('Users'),
                     fetchTabSafe('Teachers'),
                     fetchTabSafe('Students'),
                     fetchTabSafe('Parents'),
                     fetchTabSafe('News'),
                     fetchTabSafe('Exams'),
+                    fetchTabSafe('ExamResults'),
                     fetchTabSafe('Attendance'),
                     fetchTabSafe('TeacherNotes'),
                     fetchTabSafe('Reports')
@@ -3107,6 +3147,32 @@
                             teacherName: r.teacherName || 'Guru',
                             status: String(r.status || 'aktif').toLowerCase(),
                             questions: parsedQuestions
+                        };
+                    });
+                    syncedCount++;
+                }
+                if (examResults) {
+                    db.examResults = examResults.map((r, i) => {
+                        let parsedAnswers = {};
+                        if (r.answers && typeof r.answers === 'object') {
+                            parsedAnswers = r.answers;
+                        } else if (typeof r.answers === 'string' && r.answers.trim()) {
+                            try {
+                                parsedAnswers = JSON.parse(r.answers);
+                            } catch {
+                                parsedAnswers = {};
+                            }
+                        }
+                        return {
+                            id: String(r.id || r.ID || ('er' + i)),
+                            examId: String(r.examId || ''),
+                            studentId: String(r.studentId || ''),
+                            studentName: String(r.studentName || 'Siswa'),
+                            className: String(r.className || '-'),
+                            submittedAt: String(r.submittedAt || ''),
+                            reason: String(r.reason || 'manual'),
+                            cheatCount: Number(r.cheatCount || 0),
+                            answers: parsedAnswers
                         };
                     });
                     syncedCount++;
