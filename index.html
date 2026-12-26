@@ -8,7 +8,7 @@
     <meta property="og:title" content="SmakreHub — Absensi & Portal Digital Sekolah">
     <meta property="og:description" content="Portal terpadu absensi digital siswa, monitoring orang tua, ujian online, dan informasi sekolah.">
     <meta property="og:type" content="website">
-    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%234f46e5'/%3E%3Cpath d='M32 16L10 27l22 11 18-9v13h4V27L32 16zm-14 19.5V43c0 3.3 6.3 6 14 6s14-2.7 14-6v-7.5l-14 7-14-7z' fill='white'/%3E%3C/svg%3E">
+    <link rel="icon" type="image/png" href="https://res.cloudinary.com/xim4yesi/image/upload/v1782966675/Bulk_1_Selamat_Menerima_Pangkat_Sidi_Baru_1_1_1_cptnqv.png">
     <title>SmakreHub — Absensi & Portal Digital Sekolah</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -44,6 +44,29 @@
     <!-- Toast Notification -->
     <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-xs w-full pointer-events-none"></div>
 
+    <!-- Modal Konfirmasi Hapus (Custom, tanpa confirm() browser) -->
+    <div id="confirm-modal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-sm border border-slate-200 overflow-hidden fade-in">
+            <div class="p-5 text-center space-y-3">
+                <div class="w-12 h-12 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center mx-auto">
+                    <i class="fa-solid fa-triangle-exclamation text-xl"></i>
+                </div>
+                <div class="space-y-1">
+                    <h3 id="confirm-modal-title" class="text-sm font-bold text-slate-800">Konfirmasi Hapus</h3>
+                    <p id="confirm-modal-message" class="text-xs text-slate-500 leading-relaxed">Apakah Anda yakin ingin menghapus data ini?</p>
+                </div>
+            </div>
+            <div class="px-5 pb-5 flex items-center gap-2">
+                <button type="button" onclick="closeConfirmModal(false)" class="flex-1 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition">
+                    Batal
+                </button>
+                <button type="button" onclick="closeConfirmModal(true)" class="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold transition">
+                    Ya, Hapus
+                </button>
+            </div>
+        </div>
+    </div>
+
     <!-- Modal Preview Rapor PDF -->
     <div id="pdf-preview-modal" class="fixed inset-0 z-50 hidden bg-slate-900/70 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6">
         <div class="bg-white rounded-2xl shadow-2xl w-full max-w-4xl h-[85vh] flex flex-col overflow-hidden border border-slate-200">
@@ -76,9 +99,7 @@
             <!-- Brand -->
             <div class="h-16 px-4 border-b border-slate-100 flex items-center justify-between">
                 <div class="flex items-center gap-2.5 cursor-pointer" onclick="openSection('home'); closeSidebarMobile();">
-                    <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-600 to-blue-500 text-white flex items-center justify-center shadow-sm">
-                        <i class="fa-solid fa-graduation-cap text-sm"></i>
-                    </div>
+                    <img src="https://res.cloudinary.com/xim4yesi/image/upload/v1782966675/Bulk_1_Selamat_Menerima_Pangkat_Sidi_Baru_1_1_1_cptnqv.png" alt="Logo SmakreHub" class="w-9 h-9 rounded-xl object-cover shadow-sm border border-slate-200 bg-white shrink-0">
                     <div class="leading-tight">
                         <div class="font-bold text-slate-800 text-sm">SmakreHub</div>
                         <div class="text-[11px] text-slate-500">Absensi & Portal Digital</div>
@@ -1147,6 +1168,11 @@
                 showToast('Anda hanya dapat menghapus rapor siswa di kelas binaan Anda.', false);
                 return;
             }
+            const confirmed = await showConfirmModal(
+                'Hapus Rapor PDF?',
+                `Rapor "${target.semester || target.title || 'Rapor PDF'}" akan dihapus dari aplikasi dan database.`
+            );
+            if (!confirmed) return;
 
             // Hapus langsung dari state lokal agar UI responsif
             db.reports = db.reports.filter(r => r.id !== reportId);
@@ -1257,19 +1283,26 @@
             }, 3000);
         }
 
-        function toggleSidebar() {
-            const sidebar = document.getElementById('sidebar');
-            const overlay = document.getElementById('sidebar-overlay');
-            if (sidebar) sidebar.classList.toggle('-translate-x-full');
-            if (overlay) overlay.classList.toggle('hidden');
+        let confirmModalResolver = null;
+        function showConfirmModal(title, message) {
+            const modal = document.getElementById('confirm-modal');
+            const titleEl = document.getElementById('confirm-modal-title');
+            const msgEl = document.getElementById('confirm-modal-message');
+            if (titleEl) titleEl.textContent = title || 'Konfirmasi Hapus';
+            if (msgEl) msgEl.textContent = message || 'Apakah Anda yakin ingin menghapus data ini?';
+            if (modal) modal.classList.remove('hidden');
+            return new Promise((resolve) => {
+                confirmModalResolver = resolve;
+            });
         }
 
-        function closeSidebarMobile() {
-            const sidebar = document.getElementById('sidebar');
-            const overlay = document.getElementById('sidebar-overlay');
-            if (window.innerWidth < 1024) {
-                if (sidebar) sidebar.classList.add('-translate-x-full');
-                if (overlay) overlay.classList.add('hidden');
+        function closeConfirmModal(result) {
+            const modal = document.getElementById('confirm-modal');
+            if (modal) modal.classList.add('hidden');
+            if (confirmModalResolver) {
+                const resolve = confirmModalResolver;
+                confirmModalResolver = null;
+                resolve(Boolean(result));
             }
         }
 
@@ -1293,6 +1326,22 @@
                 if (panel) panel.innerHTML = `<span class="text-xs px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 font-medium">Tamu</span>`;
                 if (greet) greet.textContent = `Hai, Pengunjung 👋`;
             }
+        }
+
+        function toggleSidebar() {
+            const sidebar = document.getElementById('sidebar');
+            const overlay = document.getElementById('sidebar-overlay');
+            if (!sidebar) return;
+            sidebar.classList.toggle('-translate-x-full');
+            if (overlay) overlay.classList.toggle('hidden');
+        }
+
+        function closeSidebarMobile() {
+            if (window.innerWidth >= 1024) return;
+            const sidebar = document.getElementById('sidebar');
+            const overlay = document.getElementById('sidebar-overlay');
+            if (sidebar) sidebar.classList.add('-translate-x-full');
+            if (overlay) overlay.classList.add('hidden');
         }
 
         function openSection(sectionId) {
@@ -1625,11 +1674,19 @@
             document.getElementById('news-image').value = n.image || '';
             document.getElementById('news-content').value = n.content;
             document.getElementById('news-form-title').textContent = 'Edit Berita';
-            document.getElementById('news-submit-btn').textContent = 'Simpan Perubahan Berita';
+            document.getElementById('news-submit-btn').textContent = 'Simpan Perubahan';
             document.getElementById('cancel-edit-news').classList.remove('hidden');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
         }
 
-        function deleteNews(id) {
+        async function deleteNews(id) {
+            const item = db.news.find(n => n.id === id);
+            if (!item) return;
+            const confirmed = await showConfirmModal(
+                'Hapus Berita?',
+                `Berita "${item.title || 'tanpa judul'}" akan dihapus dari daftar berita.`
+            );
+            if (!confirmed) return;
             db.news = db.news.filter(n => n.id !== id);
             saveLocal();
             renderAdminTables();
@@ -2145,7 +2202,12 @@
             }
         }
 
-        function removeExamQuestion(idx) {
+        async function removeExamQuestion(idx) {
+            const confirmed = await showConfirmModal(
+                'Hapus Soal Ujian?',
+                `Soal #${idx + 1} akan dihapus dari paket ujian ini.`
+            );
+            if (!confirmed) return;
             examBuilderQuestions.splice(idx, 1);
             renderExamQuestionsBuilder();
         }
@@ -2301,6 +2363,11 @@
         async function deleteExam(examId) {
             const ex = (db.exams || []).find(x => x.id === examId);
             if (!ex) return;
+            const confirmed = await showConfirmModal(
+                'Hapus Paket Ujian?',
+                `Ujian "${ex.title || '-'}" akan dihapus dari aplikasi dan database.`
+            );
+            if (!confirmed) return;
 
             db.exams = (db.exams || []).filter(x => x.id !== examId);
             saveLocal();
