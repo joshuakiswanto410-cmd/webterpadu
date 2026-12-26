@@ -269,6 +269,9 @@
                         <button type="button" id="atab-btn-parents" onclick="switchAdminTab('parents')" class="atab-btn px-3.5 py-2 rounded-xl text-xs font-semibold bg-white border border-slate-200 text-slate-600">
                             <i class="fa-solid fa-users mr-1.5"></i>Data Orang Tua
                         </button>
+                        <button type="button" id="atab-btn-exams" onclick="switchAdminTab('exams')" class="atab-btn px-3.5 py-2 rounded-xl text-xs font-semibold bg-white border border-slate-200 text-slate-600">
+                            <i class="fa-solid fa-file-pen mr-1.5"></i>Daftar Ujian
+                        </button>
                     </div>
 
                     <!-- Kontainer Tab: Berita -->
@@ -334,6 +337,15 @@
                                 <tbody id="admin-parents-table" class="divide-y divide-slate-100"></tbody>
                             </table>
                         </div>
+                    </div>
+
+                    <!-- Kontainer Tab: Daftar Ujian -->
+                    <div id="atab-exams" class="atab-content hidden bg-white rounded-2xl border border-slate-200 p-4 space-y-3">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <h3 class="text-sm font-bold text-slate-800">Daftar Ujian yang Dibuat Guru</h3>
+                            <span id="admin-exams-count" class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700">0 ujian</span>
+                        </div>
+                        <div id="admin-exams-list" class="space-y-2.5"></div>
                     </div>
                 </section>
 
@@ -1753,6 +1765,39 @@
                     `;
                 }).join('') || `<tr><td colspan="5" class="py-3 text-center text-slate-400">Belum ada data orang tua.</td></tr>`;
             }
+
+            const adminExamsList = document.getElementById('admin-exams-list');
+            const adminExamsCount = document.getElementById('admin-exams-count');
+            const allExams = Array.isArray(db.exams) ? db.exams : [];
+            if (adminExamsCount) adminExamsCount.textContent = `${allExams.length} ujian`;
+            if (adminExamsList) {
+                adminExamsList.innerHTML = allExams.map(ex => {
+                    const qCount = Array.isArray(ex.questions) ? ex.questions.length : 0;
+                    const isDone = ex.status === 'selesai';
+                    const resCount = (db.examResults || []).filter(r => r.examId === ex.id).length;
+                    return `
+                        <div class="p-3.5 rounded-xl border ${isDone ? 'border-slate-200 bg-slate-50' : 'border-indigo-100 bg-indigo-50/30'} flex flex-wrap items-center justify-between gap-3">
+                            <div class="min-w-0">
+                                <div class="flex items-center gap-2 flex-wrap">
+                                    <span class="text-xs font-bold text-slate-800">${ex.title || '-'}</span>
+                                    <span class="text-[10px] px-2 py-0.5 rounded-full font-semibold ${isDone ? 'bg-slate-200 text-slate-600' : 'bg-emerald-100 text-emerald-700'}">${isDone ? 'Selesai' : 'Aktif'}</span>
+                                </div>
+                                <div class="text-[11px] text-slate-500 mt-0.5">Guru: <strong>${ex.teacherName || 'Guru'}</strong> • ${ex.subject || '-'} • Kelas: ${ex.classes || '-'} • ${qCount} soal • ${ex.duration || 60} menit • ${resCount} siswa mengerjakan</div>
+                            </div>
+                            <div class="flex flex-wrap gap-1.5 shrink-0">
+                                ${!isDone ? `
+                                    <button type="button" onclick="finishExam('${ex.id}')" class="px-2.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-[11px] font-semibold">
+                                        <i class="fa-solid fa-flag-checkered mr-1"></i>Selesai Ujian
+                                    </button>
+                                ` : ''}
+                                <button type="button" onclick="deleteExam('${ex.id}')" class="px-2.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-semibold">
+                                    <i class="fa-solid fa-trash mr-1"></i>Hapus
+                                </button>
+                            </div>
+                        </div>
+                    `;
+                }).join('') || `<p class="text-xs text-slate-400">Belum ada paket ujian yang dibuat oleh guru.</p>`;
+            }
         }
 
         function renderTeacherDashboard() {
@@ -2227,10 +2272,60 @@
                                     <i class="fa-solid fa-flag-checkered mr-1"></i>Selesai Ujian
                                 </button>
                             ` : ''}
+                            <button type="button" onclick="deleteExam('${ex.id}')" class="px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-[11px] font-semibold">
+                                <i class="fa-solid fa-trash mr-1"></i>Hapus
+                            </button>
                         </div>
                     </div>
                 `;
             }).join('') || `<p class="text-xs text-slate-400">Belum ada paket ujian yang dibuat.</p>`;
+        }
+
+        async function finishExam(examId) {
+            const ex = (db.exams || []).find(x => x.id === examId);
+            if (!ex) return;
+            ex.status = 'selesai';
+            saveLocal();
+            renderTeacherExamList();
+            renderAdminTables();
+
+            const ok = await updateRowInSheetBest('Exams', ['id', 'ID'], examId, { status: 'selesai' });
+            showToast(
+                ok
+                    ? `Ujian "${ex.title}" ditandai selesai di aplikasi & DB!`
+                    : `Ujian "${ex.title}" ditandai selesai secara lokal.`,
+                ok
+            );
+        }
+
+        async function deleteExam(examId) {
+            const ex = (db.exams || []).find(x => x.id === examId);
+            if (!ex) return;
+
+            db.exams = (db.exams || []).filter(x => x.id !== examId);
+            saveLocal();
+            renderTeacherExamList();
+            renderAdminTables();
+
+            const deleteFromTab = async (tabName) => {
+                return fetch(`${sheetBestUrl}/tabs/${encodeURIComponent(tabName)}/id/${encodeURIComponent(String(examId))}`, {
+                    method: 'DELETE'
+                });
+            };
+
+            try {
+                let res = await deleteFromTab('Exams');
+                if (!res.ok) res = await deleteFromTab('exams');
+                showToast(
+                    res.ok
+                        ? `Ujian "${ex.title}" berhasil dihapus dari aplikasi & DB!`
+                        : `Ujian terhapus lokal (HTTP ${res.status} saat hapus di DB).`,
+                    res.ok
+                );
+            } catch (err) {
+                console.error('SheetBest Exams DELETE error:', err);
+                showToast('Ujian terhapus lokal (gagal terhubung ke DB).', false);
+            }
         }
 
         function editExam(examId) {
