@@ -222,6 +222,22 @@
                     </div>
                 </section>
 
+                <!-- 1b. SECTION DETAIL BERITA -->
+                <section id="section-news-detail" class="hidden fade-in space-y-5">
+                    <div class="flex items-center justify-between gap-3">
+                        <button type="button" onclick="openSection('home')" class="px-3.5 py-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold transition flex items-center gap-1.5">
+                            <i class="fa-solid fa-arrow-left"></i> Kembali ke Beranda
+                        </button>
+                    </div>
+                    <div class="grid grid-cols-1 lg:grid-cols-3 gap-5 items-start">
+                        <article id="news-detail-content" class="lg:col-span-2 bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs"></article>
+                        <aside class="space-y-3">
+                            <h3 class="text-sm font-bold text-slate-800 px-1">Berita Lainnya</h3>
+                            <div id="news-recommendations" class="space-y-2.5"></div>
+                        </aside>
+                    </div>
+                </section>
+
                 <!-- 2. SECTION LOGIN ADMIN -->
                 <section id="section-admin-auth" class="hidden fade-in max-w-md mx-auto mt-2 sm:mt-4">
                     <div class="bg-white rounded-2xl border border-slate-200 p-5 sm:p-7 shadow-xs">
@@ -302,8 +318,22 @@
                             <form onsubmit="handleSaveNews(event)" class="space-y-2.5">
                                 <input type="hidden" id="edit-news-id">
                                 <input id="news-title" type="text" required placeholder="Judul Berita" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs">
-                                <input id="news-image" type="url" placeholder="URL Gambar Berita (opsional)" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs">
-                                <input type="file" accept="image/*" onchange="handleNewsImageUpload(event)" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs bg-slate-50">
+                                <div class="space-y-1">
+                                    <label class="block text-[11px] font-semibold text-slate-600">Foto Utama Berita</label>
+                                    <input id="news-image" type="url" placeholder="URL Gambar Utama Berita (opsional)" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs">
+                                    <input type="file" accept="image/*" onchange="handleNewsImageUpload(event)" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs bg-slate-50">
+                                </div>
+                                <div class="space-y-1.5 pt-1 border-t border-slate-100">
+                                    <label class="block text-[11px] font-semibold text-slate-600">Subfoto Kegiatan (Opsional, maks. 4 foto)</label>
+                                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                                        <input id="news-subimg-0" type="url" placeholder="URL Subfoto 1" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 text-[11px]">
+                                        <input id="news-subimg-1" type="url" placeholder="URL Subfoto 2" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 text-[11px]">
+                                        <input id="news-subimg-2" type="url" placeholder="URL Subfoto 3" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 text-[11px]">
+                                        <input id="news-subimg-3" type="url" placeholder="URL Subfoto 4" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 text-[11px]">
+                                    </div>
+                                    <input id="news-subimages-file" type="file" accept="image/*" multiple onchange="handleNewsSubImagesUpload(event)" class="w-full px-3 py-1.5 rounded-xl border border-slate-200 text-[11px] bg-slate-50">
+                                    <div id="news-subimages-preview" class="grid grid-cols-4 gap-1.5"></div>
+                                </div>
                                 <textarea id="news-content" rows="4" required placeholder="Isi berita..." class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"></textarea>
                                 <div class="flex gap-2">
                                     <button id="news-submit-btn" type="submit" class="flex-1 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold">Terbitkan Berita</button>
@@ -959,6 +989,7 @@
         };
         let currentUser = JSON.parse(sessionStorage.getItem('smartschool_user') || 'null');
         let uploadedNewsImage = '';
+        let uploadedNewsSubImages = [];
         let currentPdfBlobUrl = null;
         let html5QrScanner = null;
         let lastScanCode = '';
@@ -1442,12 +1473,25 @@
         function openNewsDetail(id) {
             const item = db.news.find(n => n.id === id);
             if (!item) return;
+            const subImgs = Array.isArray(item.subImages) ? item.subImages.filter(Boolean) : [];
+            const galleryHtml = subImgs.length > 0 ? `
+                <div class="mt-6 pt-5 border-t border-slate-100">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        ${subImgs.map((src, i) => `
+                            <a href="${src}" target="_blank" rel="noopener noreferrer" class="block overflow-hidden rounded-xl border border-slate-200 bg-slate-50 group">
+                                <img src="${src}" onerror="this.src='https://placehold.co/600x400/e2e8f0/475569?text=Subfoto+${i + 1}'" class="w-full h-44 object-cover group-hover:scale-105 transition duration-300">
+                            </a>
+                        `).join('')}
+                    </div>
+                </div>
+            ` : '';
             document.getElementById('news-detail-content').innerHTML = `
                 <img src="${item.image || 'https://placehold.co/800x400/e2e8f0/475569?text=Berita+Sekolah'}" onerror="this.src='https://placehold.co/800x400/e2e8f0/475569?text=Berita+Sekolah'" class="w-full h-56 sm:h-72 object-cover bg-slate-100">
                 <div class="p-5 sm:p-7">
                     <div class="text-xs text-slate-400 mb-2">${item.date || ''}</div>
                     <h2 class="text-xl sm:text-2xl font-bold text-slate-800 mb-4">${item.title}</h2>
                     <div class="text-sm text-slate-600 leading-relaxed whitespace-pre-line">${item.content}</div>
+                    ${galleryHtml}
                 </div>
             `;
             const recs = db.news.filter(n => n.id !== id).slice(0, 4);
@@ -1638,32 +1682,130 @@
             reader.readAsDataURL(file);
         }
 
-        function handleSaveNews(e) {
+        function handleNewsSubImagesUpload(e) {
+            const files = Array.from(e.target.files || []).slice(0, 4);
+            if (!files.length) return;
+            uploadedNewsSubImages = [];
+            const preview = document.getElementById('news-subimages-preview');
+            if (preview) preview.innerHTML = '';
+            files.forEach((file, idx) => {
+                const reader = new FileReader();
+                reader.onload = ev => {
+                    uploadedNewsSubImages.push(ev.target.result);
+                    if (preview) {
+                        const img = document.createElement('img');
+                        img.src = ev.target.result;
+                        img.className = 'w-full h-14 object-cover rounded-lg border border-slate-200';
+                        img.title = `Subfoto ${idx + 1}`;
+                        preview.appendChild(img);
+                    }
+                };
+                reader.readAsDataURL(file);
+            });
+        }
+
+        function getCollectedSubImages() {
+            const urls = [0, 1, 2, 3]
+                .map(i => document.getElementById(`news-subimg-${i}`)?.value.trim() || '')
+                .filter(Boolean);
+            const combined = [...urls, ...uploadedNewsSubImages];
+            return combined.slice(0, 4);
+        }
+
+        async function handleSaveNews(e) {
             e.preventDefault();
             const editId = document.getElementById('edit-news-id').value;
             const title = document.getElementById('news-title').value.trim();
             const imgUrl = document.getElementById('news-image').value.trim() || uploadedNewsImage;
             const content = document.getElementById('news-content').value.trim();
+            const subImages = getCollectedSubImages();
+            const today = new Date().toISOString().slice(0, 10);
+
+            const newsObj = {
+                id: editId || ('NEWS-' + Date.now()),
+                title,
+                category: 'Pengumuman Sekolah',
+                date: today,
+                author: currentUser?.name || 'Admin Sekolah',
+                image: imgUrl,
+                subImages,
+                content
+            };
+
             if (editId) {
                 const idx = db.news.findIndex(n => n.id === editId);
                 if (idx !== -1) {
-                    db.news[idx] = { ...db.news[idx], title, image: imgUrl || db.news[idx].image, content };
+                    newsObj.date = db.news[idx].date || today;
+                    newsObj.category = db.news[idx].category || newsObj.category;
+                    newsObj.author = db.news[idx].author || newsObj.author;
+                    newsObj.image = imgUrl || db.news[idx].image || '';
+                    db.news[idx] = { ...db.news[idx], ...newsObj };
                 }
-                showToast('Perubahan berita disimpan!');
             } else {
-                db.news.unshift({
-                    id: 'n' + Date.now(),
-                    title,
-                    date: new Date().toISOString().slice(0, 10),
-                    image: imgUrl,
-                    content
-                });
-                showToast('Berita baru diterbitkan!');
+                db.news.unshift(newsObj);
             }
             saveLocal();
             resetNewsForm();
             renderAdminTables();
             renderHome();
+
+            // Sesuaikan dengan header asli sheet News: id, title, category, date, author, image, content
+            // Hindari gagal POST akibat base64 gambar melebihi batas 50.000 karakter per sel Google Sheet
+            const rawImage = String(newsObj.image || '');
+            const safeImage = (rawImage.startsWith('data:') && rawImage.length > 45000)
+                ? 'https://placehold.co/800x400/e2e8f0/475569?text=Berita+Sekolah'
+                : rawImage;
+            const imageTrimmed = safeImage !== rawImage;
+
+            const dbPayload = {
+                id: newsObj.id,
+                title: newsObj.title,
+                category: newsObj.category,
+                date: newsObj.date,
+                author: newsObj.author,
+                image: safeImage,
+                content: newsObj.content
+            };
+
+            if (editId) {
+                const ok = await updateRowInSheetBest('News', ['id', 'ID'], editId, dbPayload);
+                showToast(
+                    ok
+                        ? (imageTrimmed ? 'Berita diperbarui di DB (gambar terlalu besar, gunakan URL Cloudinary).' : 'Perubahan berita disimpan di aplikasi & DB!')
+                        : 'Berita diperbarui lokal (gagal update ke DB).',
+                    ok
+                );
+            } else {
+                try {
+                    const tabsToTry = ['News', 'news'];
+                    let res = null;
+                    let lastErr = '';
+                    for (const tab of tabsToTry) {
+                        res = await fetch(`${sheetBestUrl}/tabs/${tab}`, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify(dbPayload)
+                        });
+                        if (res.ok) break;
+                        lastErr = await res.text().catch(() => '');
+                        console.error(`SheetBest ${tab} POST error:`, res.status, lastErr);
+                    }
+                    if (res && res.ok) {
+                        showToast(
+                            imageTrimmed
+                                ? 'Berita masuk ke DB! (Foto upload terlalu besar, gunakan URL gambar/Cloudinary)'
+                                : 'Berita baru berhasil diterbitkan & masuk ke DB!',
+                            true
+                        );
+                    } else {
+                        const errSnippet = lastErr ? ` — ${lastErr.slice(0, 80)}` : '';
+                        showToast(`Gagal kirim ke DB (HTTP ${res?.status || '?'})${errSnippet}`, false);
+                    }
+                } catch (err) {
+                    console.error('SheetBest News POST error:', err);
+                    showToast('Berita tersimpan lokal (gagal terhubung ke DB: ' + err.message + ')', false);
+                }
+            }
         }
 
         function editNews(id) {
@@ -1673,6 +1815,18 @@
             document.getElementById('news-title').value = n.title;
             document.getElementById('news-image').value = n.image || '';
             document.getElementById('news-content').value = n.content;
+            const subs = Array.isArray(n.subImages) ? n.subImages : [];
+            [0, 1, 2, 3].forEach(i => {
+                const el = document.getElementById(`news-subimg-${i}`);
+                if (el) el.value = subs[i] && !subs[i].startsWith('data:') ? subs[i] : '';
+            });
+            uploadedNewsSubImages = subs.filter(s => s && s.startsWith('data:'));
+            const preview = document.getElementById('news-subimages-preview');
+            if (preview) {
+                preview.innerHTML = subs.map((src, i) => `
+                    <img src="${src}" class="w-full h-14 object-cover rounded-lg border border-slate-200" title="Subfoto ${i + 1}">
+                `).join('');
+            }
             document.getElementById('news-form-title').textContent = 'Edit Berita';
             document.getElementById('news-submit-btn').textContent = 'Simpan Perubahan';
             document.getElementById('cancel-edit-news').classList.remove('hidden');
@@ -1684,14 +1838,25 @@
             if (!item) return;
             const confirmed = await showConfirmModal(
                 'Hapus Berita?',
-                `Berita "${item.title || 'tanpa judul'}" akan dihapus dari daftar berita.`
+                `Berita "${item.title || 'tanpa judul'}" akan dihapus dari daftar berita dan DB.`
             );
             if (!confirmed) return;
             db.news = db.news.filter(n => n.id !== id);
             saveLocal();
             renderAdminTables();
             renderHome();
-            showToast('Berita berhasil dihapus.');
+
+            try {
+                let res = await fetch(`${sheetBestUrl}/tabs/News/id/${encodeURIComponent(String(id))}`, { method: 'DELETE' });
+                if (!res.ok) res = await fetch(`${sheetBestUrl}/tabs/news/id/${encodeURIComponent(String(id))}`, { method: 'DELETE' });
+                showToast(
+                    res.ok ? 'Berita berhasil dihapus dari aplikasi & DB.' : 'Berita terhapus lokal (gagal hapus di DB).',
+                    res.ok
+                );
+            } catch (err) {
+                console.error('SheetBest News DELETE error:', err);
+                showToast('Berita terhapus lokal (gagal terhubung ke DB).', false);
+            }
         }
 
         function resetNewsForm() {
@@ -1702,14 +1867,23 @@
             const formTitle = document.getElementById('news-form-title');
             const submitBtn = document.getElementById('news-submit-btn');
             const cancelBtn = document.getElementById('cancel-edit-news');
+            const subFile = document.getElementById('news-subimages-file');
+            const preview = document.getElementById('news-subimages-preview');
             if (editId) editId.value = '';
             if (title) title.value = '';
             if (image) image.value = '';
             if (content) content.value = '';
+            if (subFile) subFile.value = '';
+            if (preview) preview.innerHTML = '';
+            [0, 1, 2, 3].forEach(i => {
+                const el = document.getElementById(`news-subimg-${i}`);
+                if (el) el.value = '';
+            });
             if (formTitle) formTitle.textContent = 'Terbitkan Berita Baru';
             if (submitBtn) submitBtn.textContent = 'Terbitkan Berita';
             if (cancelBtn) cancelBtn.classList.add('hidden');
             uploadedNewsImage = '';
+            uploadedNewsSubImages = [];
         }
 
         function getAccessBadge(status) {
@@ -3446,45 +3620,32 @@
                     syncedCount++;
                 }
                 if (news) {
-                    db.news = news.map((r, i) => ({
-                        id: r.id || 'n' + i,
-                        title: r.title || r.judul || r.Judul || '',
-                        date: r.date || r.tanggal || new Date().toISOString().slice(0, 10),
-                        image: r.image || r.gambar || '',
-                        content: r.content || r.isi || r.Isi || ''
-                    }));
-                    syncedCount++;
-                }
-                if (exams) {
-                    db.exams = exams.map((r, i) => {
-                        let parsedQuestions = [];
-                        if (Array.isArray(r.questions)) {
-                            parsedQuestions = r.questions;
-                        } else if (typeof r.questions === 'string' && r.questions.trim()) {
-                            const rawQ = r.questions.trim();
-                            if (rawQ.startsWith('[') || rawQ.startsWith('{')) {
+                    db.news = news.map((r, i) => {
+                        let parsedSubImages = [];
+                        if (Array.isArray(r.subImages)) {
+                            parsedSubImages = r.subImages;
+                        } else if (typeof r.subImages === 'string' && r.subImages.trim()) {
+                            const rawSub = r.subImages.trim();
+                            if (rawSub.startsWith('[')) {
                                 try {
-                                    const p = JSON.parse(rawQ);
-                                    parsedQuestions = Array.isArray(p) ? p : [p];
+                                    const p = JSON.parse(rawSub);
+                                    parsedSubImages = Array.isArray(p) ? p : [];
                                 } catch {
-                                    parsedQuestions = rawQ.split('\n').filter(Boolean);
+                                    parsedSubImages = rawSub.split(',').map(s => s.trim()).filter(Boolean);
                                 }
                             } else {
-                                parsedQuestions = rawQ.split('\n').filter(Boolean);
+                                parsedSubImages = rawSub.split(',').map(s => s.trim()).filter(Boolean);
                             }
-                        } else if (r.soal) {
-                            parsedQuestions = String(r.soal).split('\n').filter(Boolean);
                         }
                         return {
-                            id: String(r.id || r.ID || ('e' + i)),
-                            title: r.title || r.judul || '',
-                            subject: r.subject || r.mapel || '',
-                            classes: r.classes || r.kelas || '',
-                            duration: Number(r.duration || r.durasi || 60),
-                            teacherId: r.teacherId || '',
-                            teacherName: r.teacherName || 'Guru',
-                            status: String(r.status || 'aktif').toLowerCase(),
-                            questions: parsedQuestions
+                            id: r.id || 'n' + i,
+                            title: r.title || r.judul || r.Judul || '',
+                            category: r.category || r.kategori || '',
+                            date: r.date || r.tanggal || new Date().toISOString().slice(0, 10),
+                            author: r.author || r.penulis || 'Admin Sekolah',
+                            image: r.image || r.gambar || '',
+                            subImages: parsedSubImages,
+                            content: r.content || r.isi || r.Isi || ''
                         };
                     });
                     syncedCount++;
