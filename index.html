@@ -4965,12 +4965,12 @@
         function openChatRoom(roomId, title, subtitle, avatar = '#') {
             currentChatRoom = roomId;
             activeChatMeta = { roomId, title, subtitle, avatar };
-            // Pada mode mobile (<768px), sembunyikan daftar chat & tampilkan ruang chat FULL LAYAR
+            // Pada mode mobile (<768px), sembunyikan daftar chat & tampilkan ruang chat FULL LAYAR (100dvh agar aman di browser HP)
             document.getElementById('chat-sidebar-panel')?.classList.add('hidden', 'md:flex');
             const convPanel = document.getElementById('chat-conversation-panel');
             if (convPanel) {
                 convPanel.classList.remove('hidden');
-                convPanel.classList.add('flex', 'fixed', 'inset-0', 'z-50', 'h-screen', 'w-screen', 'md:static', 'md:z-auto', 'md:h-auto', 'md:w-auto');
+                convPanel.classList.add('flex', 'fixed', 'inset-0', 'z-50', 'h-[100dvh]', 'w-full', 'md:static', 'md:z-auto', 'md:h-auto', 'md:w-auto');
             }
             document.getElementById('chat-empty-state')?.classList.add('hidden');
             document.getElementById('chat-active-header')?.classList.remove('hidden');
@@ -4995,7 +4995,7 @@
             }
             if (convPanel) {
                 convPanel.classList.add('hidden', 'md:flex');
-                convPanel.classList.remove('flex', 'fixed', 'inset-0', 'z-50', 'h-screen', 'w-screen', 'md:static', 'md:z-auto', 'md:h-auto', 'md:w-auto');
+                convPanel.classList.remove('flex', 'fixed', 'inset-0', 'z-50', 'h-[100dvh]', 'w-full', 'md:static', 'md:z-auto', 'md:h-auto', 'md:w-auto');
             }
         }
 
