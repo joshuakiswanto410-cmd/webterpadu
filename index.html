@@ -4725,7 +4725,7 @@
 
                 saveLocal();
                 updateDbBadge(true);
-                if (!silent) {
+                if (!silent && currentUser && String(currentUser.role || '').toLowerCase() === 'admin') {
                     showToast(
                         syncedCount > 0
                             ? `Berhasil menarik ${syncedCount} tabel dari Google Apps Script DB!`
@@ -4735,7 +4735,9 @@
             } catch (err) {
                 console.error('Sync error:', err);
                 updateDbBadge(false);
-                if (!silent) showToast('Gagal menyinkronkan data dari DB.', false);
+                if (!silent && currentUser && String(currentUser.role || '').toLowerCase() === 'admin') {
+                    showToast('Gagal menyinkronkan data dari DB.', false);
+                }
             } finally {
                 isSyncing = false;
                 if (icon) icon.classList.remove('fa-spin');
@@ -5415,7 +5417,7 @@
         window.onload = function () {
             updateHeaderUser();
             openSection('home');
-            syncAllFromSheetBest(false);
+            syncAllFromSheetBest(true);
 
             // Auto-sync latar belakang setiap 60 detik agar hemat kuota API SheetBest
             syncIntervalId = setInterval(() => {
