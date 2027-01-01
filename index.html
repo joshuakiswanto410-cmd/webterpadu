@@ -1355,6 +1355,8 @@
         let chatCameraStream = null;
         let pendingChatImage = '';
         let editingChatId = null;
+        let chatSyncIntervalId = null;
+        let isChatSyncing = false;
         let authScanners = { teacher: null, exam: null, student: null };
         let authScanBusy = { teacher: false, exam: false, student: false };
         let loginQrScanners = { teacher: null, exam: null };
@@ -2014,12 +2016,13 @@
             } else if (sectionId === 'student-dashboard') {
                 renderStudentDashboard();
                 markNavAsSeen('student');
-            } else if (sectionId === 'attendance') renderAttendance();
-            else if (sectionId === 'exam') renderExams();
-            else if (sectionId === 'chat') {
+            } else if (sectionId === 'attendance') {
+                renderAttendance();
+            } else if (sectionId === 'chat') {
                 renderChatSidebar();
                 renderChatMessages();
                 markNavAsSeen('chat');
+                syncChatsOnly();
             }
 
             window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -4725,17 +4728,83 @@
                     );
                 }
             } catch (err) {
-                console.warn('Sync DB warning:', err.message);
+                console.error('Sync error:', err);
                 updateDbBadge(false);
-                if (!silent) showToast('Mode Offline (Data Lokal) — Web App belum dapat dijangkau.', false);
+                if (!silent) showToast('Gagal menyinkronkan data dari DB.', false);
             } finally {
                 isSyncing = false;
                 if (icon) icon.classList.remove('fa-spin');
-                renderHome();
-                renderAdminTables();
-                renderTeacherExamList();
-                renderExams();
-                updateNavNotifications();
+            }
+        }
+
+        // Sinkronisasi cepat khusus tabel Chats (latensi rendah & aman dari tumpukan request)
+        let chatSyncTimerId = null;
+        function scheduleNextChatSync(delayMs = 1500) {
+            if (chatSyncTimerId) clearTimeout(chatSyncTimerId);
+            chatSyncTimerId = setTimeout(async () => {
+                const chatSec = document.getElementById('section-chat');
+                if (chatSec && !chatSec.classList.contains('hidden') && !isExamRunning && !document.hidden && !quotaExceeded) {
+                    await syncChatsOnly();
+                }
+                scheduleNextChatSync(1500);
+            }, delayMs);
+        }
+
+        async function syncChatsOnly() {
+            if (isChatSyncing || isExamRunning || document.hidden || quotaExceeded) return;
+            isChatSyncing = true;
+            try {
+                const chats = await fetchTabSafe('Chats');
+                if (!Array.isArray(chats)) return;
+
+                const mapped = chats.map((r, i) => {
+                    const rawMsg = String(r.message ?? '');
+                    const rawMedia = String(r.mediaUrl ?? '');
+                    const rawDel = String(r.deleted ?? '').trim().toLowerCase();
+                    const isDeleted =
+                        rawDel === 'true' ||
+                        rawDel === '1' ||
+                        r.deleted === true ||
+                        rawMsg === '__MSG_DELETED__' ||
+                        (rawMsg.trim() === '' && rawMedia.trim() === '');
+                    return {
+                        id: String(r.id || r.ID || ('MSG-' + i)),
+                        room: String(r.room || 'Umum'),
+                        senderId: String(r.senderId || ''),
+                        senderName: String(r.senderName || 'Pengguna'),
+                        senderRole: String(r.senderRole || 'Siswa'),
+                        type: String(r.type || 'text'),
+                        message: isDeleted ? '' : rawMsg,
+                        mediaUrl: isDeleted ? '' : rawMedia,
+                        edited: Boolean(r.edited) || String(r.edited).toLowerCase() === 'true',
+                        deleted: isDeleted,
+                        timestamp: String(r.timestamp || '')
+                    };
+                });
+
+                // Pertahankan pesan lokal yang baru dikirim (masih pending) agar tidak berkedip hilang
+                const serverIds = new Set(mapped.map(m => String(m.id)));
+                const pendingLocal = (db.chats || []).filter(m => m._pending && !serverIds.has(String(m.id)));
+                const merged = pendingLocal.length > 0 ? [...mapped, ...pendingLocal] : mapped;
+
+                const prevJson = JSON.stringify(db.chats || []);
+                const nextJson = JSON.stringify(merged);
+                if (prevJson !== nextJson) {
+                    db.chats = merged;
+                    saveLocal();
+                    const chatSec = document.getElementById('section-chat');
+                    if (chatSec && !chatSec.classList.contains('hidden')) {
+                        renderChatSidebar();
+                        renderChatMessages();
+                        markNavAsSeen('chat');
+                    } else {
+                        updateNavNotifications();
+                    }
+                }
+            } catch (err) {
+                console.warn('Fast chat sync warning:', err.message);
+            } finally {
+                isChatSyncing = false;
             }
         }
 
@@ -5221,7 +5290,8 @@
             };
 
             if (!Array.isArray(db.chats)) db.chats = [];
-            db.chats.push(payload);
+            const optimisticMsg = { ...payload, _pending: true };
+            db.chats.push(optimisticMsg);
             saveLocal();
             if (inp) inp.value = '';
             clearChatAttachment();
@@ -5229,6 +5299,8 @@
             renderChatMessages();
 
             await gasPost('insert', 'Chats', payload);
+            optimisticMsg._pending = false;
+            scheduleNextChatSync(300);
         }
 
         function openNewChatModal() {
@@ -5346,6 +5418,9 @@
                     syncAllFromSheetBest(true);
                 }
             }, 60000);
+
+            // Fast-polling adaptif khusus Chat setiap 1,5 detik saat halaman Chat terbuka
+            scheduleNextChatSync(1500);
 
             // Otomatis sinkronkan saat pengguna kembali membuka tab browser ini
             document.addEventListener('visibilitychange', () => {
