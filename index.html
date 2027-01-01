@@ -8,6 +8,11 @@
     <meta property="og:title" content="SmakreHub — Absensi & Portal Digital Sekolah">
     <meta property="og:description" content="Portal terpadu absensi digital siswa, monitoring orang tua, ujian online, dan informasi sekolah.">
     <meta property="og:type" content="website">
+    <link rel="manifest" href="/manifest.json">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="SmakreHub">
+    <link rel="apple-touch-icon" href="https://res.cloudinary.com/xim4yesi/image/upload/v1782966675/Bulk_1_Selamat_Menerima_Pangkat_Sidi_Baru_1_1_1_cptnqv.png">
     <link rel="icon" type="image/png" href="https://res.cloudinary.com/xim4yesi/image/upload/v1782966675/Bulk_1_Selamat_Menerima_Pangkat_Sidi_Baru_1_1_1_cptnqv.png">
     <title>SmakreHub — Absensi & Portal Digital Sekolah</title>
     <script src="https://cdn.tailwindcss.com"></script>
@@ -5428,6 +5433,11 @@
                     syncAllFromSheetBest(true);
                 }
             });
+
+            // Registrasi Service Worker untuk PWA (Android & iPhone)
+            if ('serviceWorker' in navigator) {
+                navigator.serviceWorker.register('/sw.js').catch(() => {});
+            }
         };
     </script>
 </body>
