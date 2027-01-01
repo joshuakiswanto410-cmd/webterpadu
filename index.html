@@ -1160,7 +1160,7 @@
                 <section id="section-chat" class="hidden fade-in space-y-4">
                     <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs flex flex-col md:flex-row h-[76vh] min-h-[520px]">
                         <!-- Panel Kiri: Daftar Chat & Grup (ala Google Chat) -->
-                        <div class="w-full md:w-72 lg:w-80 border-b md:border-b-0 md:border-r border-slate-200 bg-slate-50/80 flex flex-col shrink-0 max-h-60 md:max-h-full">
+                        <div id="chat-sidebar-panel" class="w-full md:w-72 lg:w-80 border-b md:border-b-0 md:border-r border-slate-200 bg-slate-50/80 flex flex-col shrink-0 flex-1 md:flex-none md:max-h-full">
                             <div class="p-3 border-b border-slate-200 bg-white flex items-center justify-between gap-2">
                                 <button type="button" onclick="openNewChatModal()" class="flex-1 py-2 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold flex items-center justify-center gap-1.5 shadow-xs transition">
                                     <i class="fa-solid fa-plus"></i> Chat Baru
@@ -1190,10 +1190,13 @@
                         </div>
 
                         <!-- Panel Kanan: Area Percakapan -->
-                        <div class="flex-1 flex flex-col min-w-0 bg-white">
+                        <div id="chat-conversation-panel" class="hidden md:flex flex-1 flex-col min-w-0 bg-white">
                             <!-- Header Percakapan Aktif -->
-                            <div id="chat-active-header" class="hidden px-4 py-3 border-b border-slate-200 flex items-center justify-between gap-2 bg-white">
-                                <div class="flex items-center gap-2.5 min-w-0">
+                            <div id="chat-active-header" class="hidden px-3 sm:px-4 py-3 border-b border-slate-200 flex items-center justify-between gap-2 bg-white">
+                                <div class="flex items-center gap-2 min-w-0">
+                                    <button type="button" onclick="closeChatRoomMobile()" class="md:hidden w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center shrink-0 transition" title="Kembali ke Daftar Chat">
+                                        <i class="fa-solid fa-arrow-left text-xs"></i>
+                                    </button>
                                     <div id="chat-active-avatar" class="w-8 h-8 rounded-full bg-indigo-100 text-indigo-700 flex items-center justify-center text-xs font-bold shrink-0">#</div>
                                     <div class="min-w-0">
                                         <h3 id="chat-active-title" class="text-xs sm:text-sm font-bold text-slate-800 truncate">-</h3>
@@ -4989,6 +4992,13 @@
         function openChatRoom(roomId, title, subtitle, avatar = '#') {
             currentChatRoom = roomId;
             activeChatMeta = { roomId, title, subtitle, avatar };
+            // Pada mode mobile (<768px), sembunyikan daftar chat & tampilkan ruang chat penuh
+            document.getElementById('chat-sidebar-panel')?.classList.add('hidden', 'md:flex');
+            const convPanel = document.getElementById('chat-conversation-panel');
+            if (convPanel) {
+                convPanel.classList.remove('hidden');
+                convPanel.classList.add('flex');
+            }
             document.getElementById('chat-empty-state')?.classList.add('hidden');
             document.getElementById('chat-active-header')?.classList.remove('hidden');
             document.getElementById('chat-messages-list')?.classList.remove('hidden');
@@ -5003,108 +5013,16 @@
             renderChatMessages();
         }
 
-        function renderChatMessages() {
-            const list = document.getElementById('chat-messages-list');
-            if (!list) return;
-            if (!currentChatRoom) {
-                document.getElementById('chat-empty-state')?.classList.remove('hidden');
-                document.getElementById('chat-active-header')?.classList.add('hidden');
-                list.classList.add('hidden');
-                document.getElementById('chat-input-form')?.classList.add('hidden');
-                return;
+        function closeChatRoomMobile() {
+            const sidebarPanel = document.getElementById('chat-sidebar-panel');
+            const convPanel = document.getElementById('chat-conversation-panel');
+            if (sidebarPanel) {
+                sidebarPanel.classList.remove('hidden');
+                sidebarPanel.classList.add('flex');
             }
-            const myId = String(currentUser?.id || currentUser?.studentId || currentUser?.username || '').trim();
-            const msgs = (db.chats || []).filter(m => String(m.room || 'Umum') === currentChatRoom);
-            if (msgs.length === 0) {
-                list.innerHTML = `<p class="text-center text-xs text-slate-400 py-8">Belum ada pesan di ruang ini. Mulai percakapan sekarang!</p>`;
-                return;
-            }
-            list.innerHTML = msgs.map(m => {
-                const isMe = myId && String(m.senderId || '').trim() === myId;
-                const mediaHtml = m.mediaUrl ? `<img src="${m.mediaUrl}" class="max-w-[240px] rounded-xl border border-slate-200 mt-1.5" onerror="this.style.display='none'">` : '';
-                const isEdited = Boolean(m.edited) || String(m.edited).toLowerCase() === 'true';
-                const isDeleted =
-                    Boolean(m.deleted) ||
-                    String(m.deleted).toLowerCase() === 'true' ||
-                    m.message === '__MSG_DELETED__' ||
-                    (String(m.message || '').trim() === '' && String(m.mediaUrl || '').trim() === '');
-                return `
-                    <div class="flex flex-col ${isMe ? 'items-end' : 'items-start'} group">
-                        <div class="text-[10px] text-slate-400 mb-0.5 px-1 flex items-center gap-1.5">
-                            <span>${m.senderName || 'Pengguna'} • ${m.senderRole || ''} ${m.timestamp ? '• ' + m.timestamp : ''}</span>
-                            ${isMe && !isDeleted ? `
-                                <button type="button" onclick="startEditChat('${m.id}')" class="text-indigo-500 hover:text-indigo-700 font-semibold" title="Edit pesan"><i class="fa-solid fa-pen text-[9px]"></i></button>
-                                <button type="button" onclick="deleteChatMessage('${m.id}')" class="text-rose-500 hover:text-rose-700 font-semibold" title="Hapus pesan"><i class="fa-solid fa-trash text-[9px]"></i></button>
-                            ` : ''}
-                        </div>
-                        <div class="max-w-[80%] px-3.5 py-2 rounded-2xl text-xs shadow-2xs ${
-                            isDeleted
-                                ? 'bg-slate-100 border border-slate-200 text-slate-400 italic'
-                                : isMe
-                                    ? 'bg-indigo-600 text-white rounded-tr-xs'
-                                    : 'bg-white border border-slate-200 text-slate-800 rounded-tl-xs'
-                        }">
-                            ${isDeleted
-                                ? `<div><i class="fa-solid fa-ban mr-1 text-[10px]"></i>Pesan telah dihapus</div>`
-                                : `
-                                    ${m.message ? `<div class="whitespace-pre-wrap break-words">${m.message}</div>` : ''}
-                                    ${mediaHtml}
-                                    ${isEdited ? `<div class="text-[9px] italic mt-0.5 ${isMe ? 'text-indigo-200 text-right' : 'text-slate-400'}">edit</div>` : ''}
-                                `
-                            }
-                        </div>
-                    </div>
-                `;
-            }).join('');
-            list.scrollTop = list.scrollHeight;
-        }
-
-        async function deleteChatMessage(msgId) {
-            const target = (db.chats || []).find(m => String(m.id) === String(msgId));
-            if (!target) return;
-            const confirmed = await showConfirmModal(
-                'Hapus Pesan?',
-                'Pesan akan ditarik dan diganti dengan keterangan "Pesan telah dihapus" pada tampilan Anda dan penerima.'
-            );
-            if (!confirmed) return;
-
-            target.message = '';
-            target.mediaUrl = '';
-            target.deleted = true;
-            if (editingChatId === String(msgId)) {
-                cancelEditChat();
-                const inp = document.getElementById('chat-message-input');
-                if (inp) inp.value = '';
-            }
-            saveLocal();
-            renderChatSidebar();
-            renderChatMessages();
-
-            await gasPost('update', 'Chats', { message: '__MSG_DELETED__', mediaUrl: '', deleted: true }, 'id', String(msgId));
-            showToast('Pesan telah dihapus.');
-        }
-
-        function startEditChat(msgId) {
-            const msg = (db.chats || []).find(m => String(m.id) === String(msgId));
-            if (!msg) return;
-            editingChatId = String(msg.id);
-            const inp = document.getElementById('chat-message-input');
-            if (inp) {
-                inp.value = msg.message || '';
-                inp.focus();
-            }
-            const submitBtn = document.querySelector('#chat-input-form button[type="submit"]');
-            if (submitBtn) {
-                submitBtn.innerHTML = `<i class="fa-solid fa-check"></i> <span class="hidden sm:inline">Simpan</span>`;
-            }
-            showToast('Mode edit aktif. Ubah teks lalu tekan Simpan.');
-        }
-
-        function cancelEditChat() {
-            editingChatId = null;
-            const submitBtn = document.querySelector('#chat-input-form button[type="submit"]');
-            if (submitBtn) {
-                submitBtn.innerHTML = `<i class="fa-solid fa-paper-plane"></i> <span class="hidden sm:inline">Kirim</span>`;
+            if (convPanel) {
+                convPanel.classList.add('hidden', 'md:flex');
+                convPanel.classList.remove('flex');
             }
         }
 
