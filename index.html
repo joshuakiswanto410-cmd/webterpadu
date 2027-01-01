@@ -4984,6 +4984,7 @@
             if (avEl) avEl.textContent = avatar || '#';
             renderChatSidebar();
             renderChatMessages();
+            syncMobileChatViewport();
         }
 
         function closeChatRoomMobile() {
@@ -4996,23 +4997,34 @@
             if (convPanel) {
                 convPanel.classList.add('hidden', 'md:flex');
                 convPanel.classList.remove('flex', 'fixed', 'inset-0', 'z-50', 'h-[100dvh]', 'w-full', 'md:static', 'md:z-auto', 'md:h-auto', 'md:w-auto');
+                convPanel.style.height = '';
+                convPanel.style.top = '';
             }
         }
 
-        function handleShareLocation() {
-            if (!navigator.geolocation) {
-                showToast('Browser tidak mendukung berbagi lokasi GPS.', false);
+        // Menyesuaikan tinggi ruang chat fullscreen secara dinamis saat keyboard HP muncul/hilang
+        function syncMobileChatViewport() {
+            const convPanel = document.getElementById('chat-conversation-panel');
+            if (!convPanel) return;
+            const isMobileFullscreen = window.innerWidth < 768 && convPanel.classList.contains('fixed');
+            if (!isMobileFullscreen) {
+                convPanel.style.height = '';
+                convPanel.style.top = '';
                 return;
             }
-            navigator.geolocation.getCurrentPosition(
-                (pos) => {
-                    const url = `https://maps.google.com/?q=${pos.coords.latitude},${pos.coords.longitude}`;
-                    const inp = document.getElementById('chat-message-input');
-                    if (inp) inp.value = `Lokasi saya: ${url}`;
-                },
-                () => showToast('Gagal mendapatkan lokasi GPS.', false)
-            );
+            if (window.visualViewport) {
+                convPanel.style.height = `${window.visualViewport.height}px`;
+                convPanel.style.top = `${window.visualViewport.offsetTop}px`;
+                const listEl = document.getElementById('chat-messages-list');
+                if (listEl) listEl.scrollTop = listEl.scrollHeight;
+            }
         }
+
+        if (window.visualViewport) {
+            window.visualViewport.addEventListener('resize', syncMobileChatViewport);
+            window.visualViewport.addEventListener('scroll', syncMobileChatViewport);
+        }
+        window.addEventListener('resize', syncMobileChatViewport);
 
         function toggleChatEmojiPicker() {
             const picker = document.getElementById('chat-emoji-picker');
